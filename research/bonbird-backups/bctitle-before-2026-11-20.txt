@@ -1,0 +1,5 @@
+/ae/ id=912 type=page title='Final Home New' bctitle='' want='UAE' permalink=https://bonbirdchicken.com/ae/
+/qa/doha/ id=47187 type=page title='The Best Fried Chicken in Qatar' bctitle='' want='Doha' permalink=https://bonbirdchicken.com/qa/doha/
+/om/muscat/ id=47153 type=page title='The Best Fried Chicken in Muscat' bctitle='' want='Muscat' permalink=https://bonbirdchicken.com/om/muscat/
+/pk/lahore/ id=47054 type=page title='The Best Fried Chicken in Lahore' bctitle='' want='Lahore' permalink=https://bonbirdchicken.com/pk/lahore/
+/om/seeb/ id=47161 type=page title='Bonbird Seeb' bctitle='' want='Seeb' permalink=https://bonbirdchicken.com/om/seeb/

@@ -1,0 +1,5 @@
+Pickl venue slugs before 2026-12-08 (identical on live + dev)
+3640 West Walk slug=al-aali-mall city=doha
+3642 District 1 slug=lusail-boulevard city=doha
+7064 Lusail Boulevard slug=lusail-boulevard-2 city=lusail
+2235 Al Aali Mall slug=bahrain city=manama old=pickl-bahrain

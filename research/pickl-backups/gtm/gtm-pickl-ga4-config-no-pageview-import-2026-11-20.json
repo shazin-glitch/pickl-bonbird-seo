@@ -1,0 +1,62 @@
+{
+ "exportFormatVersion": 2,
+ "exportTime": "2026-11-20 12:30:00",
+ "containerVersion": {
+  "path": "accounts/4701217963/containers/11060571/versions/0",
+  "accountId": "4701217963",
+  "containerId": "11060571",
+  "containerVersionId": "0",
+  "container": {
+   "path": "accounts/4701217963/containers/11060571",
+   "accountId": "4701217963",
+   "containerId": "11060571",
+   "name": "PICKL Website",
+   "publicId": "GTM-M2HGHK3",
+   "usageContext": [
+    "WEB"
+   ]
+  },
+  "tag": [
+   {
+    "accountId": "4701217963",
+    "containerId": "11060571",
+    "tagId": "9200",
+    "name": "Google tag - GA4 G-EPKWJ32L8F (events only, no page_view)",
+    "type": "googtag",
+    "parameter": [
+     {
+      "type": "TEMPLATE",
+      "key": "tagId",
+      "value": "G-EPKWJ32L8F"
+     },
+     {
+      "type": "LIST",
+      "key": "configSettingsTable",
+      "list": [
+       {
+        "type": "MAP",
+        "map": [
+         {
+          "type": "TEMPLATE",
+          "key": "parameter",
+          "value": "send_page_view"
+         },
+         {
+          "type": "TEMPLATE",
+          "key": "parameterValue",
+          "value": "false"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "firingTriggerId": [
+     "2147479573"
+    ],
+    "tagFiringOption": "ONCE_PER_LOAD",
+    "notes": "Loads the GA4 config so GTM GA4 event tags (order_platform_click) can send. send_page_view=false on purpose: page views still come via the old UA connected-site tag, so GA4 totals do not double. Added 20 Nov 2026."
+   }
+  ]
+ }
+}

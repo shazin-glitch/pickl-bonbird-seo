@@ -1,0 +1,81 @@
+{# HOME / Sign Up block #}
+
+<section class="c-home-sign-up py-section" x-data>
+{# <picture>: WebP first, optimised PNG fallback. The source drumstick.png was
+   1179x1500 and 1.3MB, displayed at most 400px wide — it alone was ~30% of the
+   home page's total weight, and it loads TWICE here. Now 629x800 (2x the
+   largest display size, so retina stays sharp): 385KB PNG / 54KB WebP.
+   The <img> keeps its class and x-ref, so the Alpine animation refs are
+   unaffected by the wrapper. #}
+    <picture>
+        <source srcset="{{ site.theme.link }}/static/drumstick.webp" type="image/webp">
+        <img src="{{ site.theme.link }}/static/drumstick.png" alt="Chicken Drumstick" class="drumstick-1 lazyload" x-ref="drumStick1">
+    </picture>
+    <picture>
+        <source srcset="{{ site.theme.link }}/static/drumstick.webp" type="image/webp">
+        <img src="{{ site.theme.link }}/static/drumstick.png" alt="Chicken Drumstick" class="drumstick-2 lazyload" x-ref="drumStick2">
+    </picture>
+
+    <div class="container space-y-10 lg:space-y-20">
+        {% if fields.block_title %}
+            <h2 class="f-display-xl max-w-[260px] mx-auto md:max-w-[280px] lg:max-w-[340px]">{{fields.block_title}}</h2>
+        {% endif %}
+
+        {# Signup now posts to WordPress (admin-ajax → Yolk pipeline → Como),
+           NOT direct to Mailchimp. The market is sent as a hidden field so
+           each country is recorded correctly; segmentation lives in the
+           pipeline now, so the old mailchimp_tag hidden field is gone. Wrapper
+           classes + grid + drumstick animation + caption preserved so the
+           block looks identical. See inc/_yolk-signup.php. #}
+        <div id="mc_embed_signup" class="mb-5 c-values-hero__modal-form md:px-1-cols lg:px-3-cols xl:px-4-cols">
+            <form class="yolk-signup" novalidate>
+                <div class="fields-wrap">
+                    <div class="grid-container">
+                        <div class="mc-field-group">
+                            <input type="email" name="email" class="required email" placeholder="Email" aria-label="Email address" required>
+                        </div>
+
+                        <div class="" @click="[$refs.drumStick1.classList.add('has-transitioned'), $refs.drumStick2.classList.add('has-transitioned')]">
+                            <input type="submit" value="I'm in" class="button">
+                        </div>
+                    </div>
+
+                    {% if fields.caption %}
+                        <div class="mt-5 f-detail text-center lg:mt-10">{{fields.caption}}</div>
+                    {% endif %}
+
+                    {# Market the visitor is on — the template knows this for
+                       certain; resolving it during the AJAX request would not. #}
+                    <input type="hidden" name="market" value="{{ current_market.slug }}">
+
+                    {# Honeypot: off-screen (not display:none, which some bots
+                       detect), irresistible to bots, invisible to people. #}
+                    <div style="position:absolute;left:-9999px" aria-hidden="true">
+                        <label>Website
+                            <input type="text" name="website" tabindex="-1" autocomplete="off">
+                        </label>
+                    </div>
+
+                    <p class="yolk-signup-message mt-5 f-detail text-center" role="status" aria-live="polite"></p>
+                </div>
+            </form>
+        </div>
+
+        {% include "partials/_yolk-signup-script.twig" %}
+
+        {% if fields.image %}
+            <button
+                class="c-home-sign-up__btn"
+                @click="[$refs.drumStick1.classList.add('has-transitioned'), $refs.drumStick2.classList.add('has-transitioned')]"
+            >
+                <picture>
+                    {% set webp = fn('bonbird_img_webp_srcset', fields.image) %}
+                    {% if webp %}<source type="image/webp" srcset="{{ webp }}" sizes="(max-width: 768px) 60vw, 320px">{% endif %}
+                    <img src="{{fields.image.url}}"
+                             srcset="{{ fn('bonbird_img_srcset', fields.image) }}"
+                             sizes="(max-width: 768px) 60vw, 320px" alt="{{ fields.image.alt|default('Bonbird drumsticks') }}" class="lazyload">
+                </picture>
+            </button>
+        {% endif %}
+    </div>
+</section>

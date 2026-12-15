@@ -1,0 +1,165 @@
+<?php
+
+/**
+ * Per-country SEO title, meta description and H1 for three shared pages:
+ * the country homepage (/<iso>/), the menu page (/<iso>/menu/) and the
+ * locations page (/<iso>/locations/). The H1s are printed by the theme
+ * (front-page.php, template-menu.php, page-locations.php).
+ * 23 Nov 2026: locations page added (IT-103).
+ *
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+// The fields shown on the Country term screens: meta key => label.
+function pickl_seo_country_fields()
+{
+    return array(
+        'seo_home_h1' => 'H1 heading - homepage',
+        'seo_home_title' => 'SEO title - homepage',
+        'seo_home_description' => 'Meta description - homepage',
+        'seo_menu_h1' => 'H1 heading - menu page',
+        'seo_menu_title' => 'SEO title - menu page',
+        'seo_menu_description' => 'Meta description - menu page',
+        'seo_locations_h1' => 'H1 heading - locations page',
+        'seo_locations_title' => 'SEO title - locations page',
+        'seo_locations_description' => 'Meta description - locations page',
+    );
+}
+
+// 1. Admin fields on Countries -> Add / Edit
+add_action('country_add_form_fields', function () {
+    foreach (pickl_seo_country_fields() as $key => $label) {
+        $is_desc = strpos($key, 'description') !== false;
+        echo '<div class="form-field"><label for="' . esc_attr($key) . '">' . esc_html($label) . '</label>';
+        if ($is_desc) {
+            echo '<textarea name="' . esc_attr($key) . '" id="' . esc_attr($key) . '" rows="3" maxlength="300"></textarea>';
+        } else {
+            echo '<input type="text" name="' . esc_attr($key) . '" id="' . esc_attr($key) . '" maxlength="120">';
+        }
+        echo '</div>';
+    }
+}, 20);
+
+add_action('country_edit_form_fields', function ($term) {
+    foreach (pickl_seo_country_fields() as $key => $label) {
+        $value = get_term_meta($term->term_id, $key, true);
+        $is_desc = strpos($key, 'description') !== false;
+        echo '<tr class="form-field"><th scope="row"><label for="' . esc_attr($key) . '">' . esc_html($label) . '</label></th><td>';
+        if ($is_desc) {
+            echo '<textarea name="' . esc_attr($key) . '" id="' . esc_attr($key) . '" rows="3" maxlength="300">' . esc_textarea($value) . '</textarea>';
+            echo '<p class="description">Aim for 140-160 characters. Leave empty to use the Rank Math default.</p>';
+        } else {
+            echo '<input type="text" name="' . esc_attr($key) . '" id="' . esc_attr($key) . '" value="' . esc_attr($value) . '" maxlength="120">';
+            if ($key === 'seo_home_h1') {
+                echo '<p class="description">The one main heading visitors see on this market\'s homepage. Leave empty for no H1.</p>';
+            } elseif ($key === 'seo_locations_h1') {
+                echo '<p class="description">The main heading of this market\'s locations page. Leave empty to show "Locations".</p>';
+            } elseif (substr($key, -3) === '_h1') {
+                echo '<p class="description">The main heading of this page for this market.</p>';
+            } else {
+                echo '<p class="description">Aim for 50-60 characters.</p>';
+            }
+        }
+        echo '</td></tr>';
+    }
+}, 20);
+
+// Core has already checked the term-form nonce before these hooks fire.
+function pickl_seo_save_country_fields($term_id)
+{
+    if (!current_user_can('manage_categories')) {
+        return;
+    }
+    foreach (array_keys(pickl_seo_country_fields()) as $key) {
+        if (!isset($_POST[$key])) {
+            continue;
+        }
+        $value = strpos($key, 'description') !== false
+            ? sanitize_textarea_field(wp_unslash($_POST[$key]))
+            : sanitize_text_field(wp_unslash($_POST[$key]));
+        update_term_meta($term_id, $key, $value);
+    }
+}
+add_action('created_country', 'pickl_seo_save_country_fields');
+add_action('edited_country', 'pickl_seo_save_country_fields');
+
+// 2. Which country page is this request?
+// Returns array('term' => WP_Term, 'page' => 'home'|'menu'|'locations') or null.
+function pickl_seo_current_context()
+{
+    if (is_admin()) {
+        return null;
+    }
+
+    if (is_front_page()) {
+        $page = 'home';
+    } elseif (is_page('menu')) {
+        $page = 'menu';
+    } elseif (is_page('locations')) {
+        $page = 'locations';
+    } else {
+        return null;
+    }
+
+    // routing.php sets 'country' from the URL and falls back to 'ae'.
+    $slug = get_query_var('country');
+    if (is_object($slug) && isset($slug->slug)) {
+        $slug = $slug->slug;
+    }
+    $slug = $slug ? strtolower((string) $slug) : 'ae';
+
+    $term = get_term_by('slug', $slug, 'country');
+    if (!$term || is_wp_error($term)) {
+        return null;
+    }
+
+    return array('term' => $term, 'page' => $page);
+}
+
+function pickl_seo_country_value($field)
+{
+    $ctx = pickl_seo_current_context();
+    if (!$ctx) {
+        return '';
+    }
+    return trim((string) get_term_meta($ctx['term']->term_id, 'seo_' . $ctx['page'] . '_' . $field, true));
+}
+
+// 3. Hand the values to Rank Math
+add_filter('rank_math/frontend/title', function ($title) {
+    $custom = pickl_seo_country_value('title');
+    return $custom !== '' ? $custom : $title;
+}, 20);
+
+add_filter('rank_math/frontend/description', function ($description) {
+    $custom = pickl_seo_country_value('description');
+    return $custom !== '' ? $custom : $description;
+}, 20);
+
+// 4. Homepage H1 for the current country (used by front-page.php) home & menu 
+function pickl_seo_page_h1($page)
+{
+    $ctx = pickl_seo_current_context();
+    if (!$ctx || $ctx['page'] !== $page) {
+        return '';
+    }
+    return trim((string) get_term_meta($ctx['term']->term_id, 'seo_' . $page . '_h1', true));
+}
+
+function pickl_seo_home_h1()
+{
+    return pickl_seo_page_h1('home');
+}
+
+function pickl_seo_menu_h1()
+{
+    return pickl_seo_page_h1('menu');
+}
+
+function pickl_seo_locations_h1()
+{
+    return pickl_seo_page_h1('locations');
+}

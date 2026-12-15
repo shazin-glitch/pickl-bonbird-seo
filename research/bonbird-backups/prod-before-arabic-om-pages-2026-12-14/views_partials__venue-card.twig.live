@@ -1,0 +1,22 @@
+{# One venue NAP card, rendered from a normalised `v` (bonbird_venue_data).
+   Used for a venue page's own card and for each child card on a city hub.
+   `link_venue` is passed true ONLY from the city-hub child loop, so the venue
+   name links to its own page + a "View location" button appears there — giving
+   each venue page an internal link (SEO: fixes the orphan-page issue). On a
+   venue's OWN page the flag is absent, so it never self-links. #}
+<div class="bb-venue{% if not v.map_iframe %} bb-venue--nomap{% endif %}">
+  <div class="bb-venue-info">
+    <h2>{% if link_venue and v.url %}<a href="{{ v.url }}">{{ v.name }}</a>{% else %}{{ v.name }}{% endif %}</h2>
+    <ul>
+      {% if v.address %}<li>{% if v.directions %}<a href="{{ v.directions }}" target="_blank" rel="noopener">{{ v.address }}</a>{% else %}{{ v.address }}{% endif %}</li>{% endif %}
+      {% if v.hours %}<li>{{ v.hours|raw }}</li>{% endif %}
+      {% if v.phone %}<li><a href="{{ v.tel }}">{{ v.phone }}</a></li>{% endif %}
+    </ul>
+    <div class="bb-venue-actions">
+      {% if v.directions %}<a class="c-btn filled" href="{{ v.directions }}" target="_blank" rel="noopener">Take me there</a>{% endif %}
+      {% if link_venue and v.url %}<a class="c-btn" href="{{ v.url }}">View location</a>{% endif %}
+      {% if v.order_url %}<a class="c-btn" href="{{ v.order_url }}">Order from here</a>{% endif %}
+    </div>
+  </div>
+  {% if v.map_iframe %}<div class="bb-venue-map">{{ v.map_iframe|raw }}</div>{% endif %}
+</div>

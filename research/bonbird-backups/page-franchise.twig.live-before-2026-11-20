@@ -1,0 +1,204 @@
+{% extends "base.twig" %}
+
+{% block content %}
+    {% set countries = function('bonbird_get_countries_list') %}
+    {% set titles = function('bonbird_get_franchise_title_options') %}
+    {% set net_worth_options = function('bonbird_get_franchise_net_worth_options') %}
+
+    <section class="c-franchise-hero mt-header">
+        <div class="c-franchise-hero__bg-image">
+            {# Responsive + WebP (was a single 604 KB full-size JPG with no srcset —
+               every phone downloaded the 2134px version). Mirrors the theme's
+               locations-block pattern; fetchpriority high since this is the LCP. #}
+            {% set _fr_webp = function('bonbird_img_webp_srcset', 249) %}
+            <picture>
+                {% if _fr_webp %}<source type="image/webp" srcset="{{ _fr_webp }}" sizes="100vw">{% endif %}
+                <img src="{{ function('wp_get_attachment_image_url', 249, 'large') }}" srcset="{{ function('bonbird_img_srcset', 249) }}" sizes="100vw" alt="" class="lazyload" fetchpriority="high" decoding="async">
+            </picture>
+        </div>
+
+        <div class="container">
+            <div class="lg:px-1-cols">
+                <div class="c-franchise-hero__content">
+                    <h1 class="f-display-xl">Franchise opportunities</h1>
+
+                    <div class="wysiwyg">
+                        <p>From Dubai to the world!</p>
+                        <p>Launched in 2023 by UK national Steve Flawith, Founder and CEO of Yolk Brands, Bonbird quickly became the talk of the town, known for its East London-style community chicken shop vibe, &ldquo;All bird, no bull&rdquo; ethos, and uncompromising commitment to premium, hormone-free, antibiotic-free, and preservative-free fried chicken. With a range of thriving locations already across three countries in the Middle East and Asia, Bonbird&rsquo;s foray into the UK marks the next stage of its global expansion.</p>
+                        <p>If you want to be part of Bonbird&rsquo;s revolution of the F&amp;B industry and help bring our &lsquo;ALL BIRD, NO BULL.&rsquo; to the rest of the world, fill out the brief form below and our franchise team will be in touch.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {# Wide-screen fix: the theme's global `.container` full-bleeds to the right
+       inside this 900px-capped section (a broken negative right-margin from the
+       grid system), pushing the form off-centre on large (2K+) screens. Re-
+       constrain the container to the section and centre it. Scoped inline
+       because the compiled CSS bundle is built (no rebuild available here). #}
+    <style>
+      .c-franchise-form .container {
+        max-width: 900px !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+      }
+    </style>
+
+    <section class="c-franchise-form my-section" x-data="franchiseForm" x-cloak>
+        <div class="container lg:px-1-cols">
+            <h2 class="f-display text-center mb-4">Franchise Location Interest</h2>
+            <p class="f-body text-center mb-10 c-franchise-form__intro">See if your preferred market is available for franchise and if so, fill out our brief form so that we can put you in touch with our franchise sales team.</p>
+
+            <ol class="c-franchise-form__steps" x-show="!submitted">
+                <li class="c-franchise-form__step-item" :class="{ 'is-active': step === 1, 'is-done': step > 1 }">
+                    <span class="c-franchise-form__step-circle">1</span>
+                    <span class="c-franchise-form__step-label">Choose Country</span>
+                </li>
+                <li class="c-franchise-form__step-line" :class="{ 'is-done': step > 1 }"></li>
+                <li class="c-franchise-form__step-item" :class="{ 'is-active': step === 2, 'is-done': step > 2 }">
+                    <span class="c-franchise-form__step-circle">2</span>
+                    <span class="c-franchise-form__step-label">Your Information</span>
+                </li>
+                <li class="c-franchise-form__step-line" :class="{ 'is-done': step > 2 }"></li>
+                <li class="c-franchise-form__step-item" :class="{ 'is-active': step === 3 }">
+                    <span class="c-franchise-form__step-circle">3</span>
+                    <span class="c-franchise-form__step-label">Questionnaire</span>
+                </li>
+            </ol>
+
+            {# Meta conversion tracking: the franchiseForm behaviour sets
+               `submitted` true ONLY on a successful lead (data.success), so this
+               success block renders exactly once per real submission. x-init
+               fires the Meta Pixel `Lead` event then (no bundle rebuild needed),
+               and pushes a `franchise_lead` dataLayer event so a GTM-managed
+               conversion can trigger too. Restores the tracking that lived on the
+               old Elementor form. #}
+            <template x-if="submitted">
+                <div class="c-franchise-form__success"
+                     x-init="if (window.fbq) fbq('track', 'Lead', { content_name: 'Franchise Interest' });
+                             if (window.dataLayer) window.dataLayer.push({ event: 'franchise_lead' });">
+                    <h3 class="f-display-sm">Thank you for your interest in Bonbird!</h3>
+                    <p class="f-body">We will contact you soon!</p>
+                </div>
+            </template>
+
+            <form @submit.prevent="submit" x-show="!submitted">
+                {# Honeypot — visually hidden from real visitors, bots fill it anyway #}
+                <div class="c-franchise-form__hp" aria-hidden="true">
+                    <label for="franchise-hp">Leave this field blank</label>
+                    <input type="text" id="franchise-hp" name="hp_field" x-model="fields.hp_field" tabindex="-1" autocomplete="off">
+                </div>
+
+                {# STEP 1 — Choose Country #}
+                <div x-show="step === 1" class="c-franchise-form__step">
+                    <label class="c-franchise-form__field">
+                        <span>Country</span>
+                        <select x-model="fields.country">
+                            <option value="">Select your country</option>
+                            {% for country in countries %}
+                                <option value="{{ country }}">{{ country }}</option>
+                            {% endfor %}
+                        </select>
+                        <small style="display:block;margin-top:0.5em;font-size:0.85em;opacity:0.75;">Countries where Bonbird already operates or has a franchise partner aren&rsquo;t listed.</small>
+                    </label>
+                    <template x-if="errors.country"><p class="c-franchise-form__error" x-text="errors.country"></p></template>
+                </div>
+
+                {# STEP 2 — Your Information #}
+                <div x-show="step === 2" class="c-franchise-form__step">
+                    <div class="c-franchise-form__row">
+                        <label class="c-franchise-form__field w-20">
+                            <span>Title</span>
+                            <select x-model="fields.title">
+                                <option value="">—</option>
+                                {% for title in titles %}
+                                    <option value="{{ title }}">{{ title }}</option>
+                                {% endfor %}
+                            </select>
+                        </label>
+                        <label class="c-franchise-form__field w-40">
+                            <span>First Name</span>
+                            <input type="text" x-model="fields.first_name" placeholder="John">
+                            <template x-if="errors.first_name"><p class="c-franchise-form__error" x-text="errors.first_name"></p></template>
+                        </label>
+                        <label class="c-franchise-form__field w-40">
+                            <span>Last Name</span>
+                            <input type="text" x-model="fields.last_name" placeholder="Smith">
+                            <template x-if="errors.last_name"><p class="c-franchise-form__error" x-text="errors.last_name"></p></template>
+                        </label>
+                    </div>
+
+                    <label class="c-franchise-form__field">
+                        <span>Email</span>
+                        <input type="email" x-model="fields.email" placeholder="Email">
+                        <template x-if="errors.email"><p class="c-franchise-form__error" x-text="errors.email"></p></template>
+                    </label>
+
+                    <div class="c-franchise-form__row">
+                        <label class="c-franchise-form__field w-33">
+                            <span>Company Name</span>
+                            <input type="text" x-model="fields.company_name">
+                            <template x-if="errors.company_name"><p class="c-franchise-form__error" x-text="errors.company_name"></p></template>
+                        </label>
+                        <label class="c-franchise-form__field w-33">
+                            <span>Company Website</span>
+                            <input type="text" x-model="fields.company_website">
+                        </label>
+                        <label class="c-franchise-form__field w-33">
+                            <span>Telephone</span>
+                            <input type="tel" x-model="fields.telephone">
+                            <template x-if="errors.telephone"><p class="c-franchise-form__error" x-text="errors.telephone"></p></template>
+                        </label>
+                    </div>
+                </div>
+
+                {# STEP 3 — Questionnaire #}
+                <div x-show="step === 3" class="c-franchise-form__step">
+                    <label class="c-franchise-form__field w-50">
+                        <span>Current Company Net Worth</span>
+                        <select x-model="fields.net_worth">
+                            <option value="">Select a range</option>
+                            {% for option in net_worth_options %}
+                                <option value="{{ option }}">{{ option }}</option>
+                            {% endfor %}
+                        </select>
+                        <template x-if="errors.net_worth"><p class="c-franchise-form__error" x-text="errors.net_worth"></p></template>
+                    </label>
+
+                    <label class="c-franchise-form__field">
+                        <span>Do you have access to real estate for Bonbird Sites?</span>
+                        <input type="text" x-model="fields.real_estate_access" placeholder="If so, tell us more">
+                        <template x-if="errors.real_estate_access"><p class="c-franchise-form__error" x-text="errors.real_estate_access"></p></template>
+                    </label>
+
+                    <label class="c-franchise-form__field">
+                        <span>Do you currently operate any brands (F&amp;B or Retail)? If so tell us which brands, which countries and your relationship (owned or franchised).</span>
+                        <textarea x-model="fields.operates_brands" rows="4"></textarea>
+                        <template x-if="errors.operates_brands"><p class="c-franchise-form__error" x-text="errors.operates_brands"></p></template>
+                    </label>
+
+                    <label class="c-franchise-form__field">
+                        <span>Any other comments?</span>
+                        <textarea x-model="fields.other_comments" rows="4"></textarea>
+                    </label>
+                </div>
+
+                <template x-if="submitError"><p class="c-franchise-form__error c-franchise-form__error--top" x-text="submitError"></p></template>
+
+                <div class="c-franchise-form__nav">
+                    <button type="button" class="c-franchise-form__btn" x-show="step > 1" @click="back">Previous</button>
+                    <button type="button" class="c-franchise-form__btn is-primary" x-show="step < 3" @click="next">Next</button>
+                    <button type="submit" class="c-franchise-form__btn is-primary" x-show="step === 3" :disabled="submitting" x-text="submitting ? 'Sending…' : 'Submit'"></button>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <script>
+        window.BONBIRD_FRANCHISE = {
+            ajaxUrl: '{{ function("admin_url", "admin-ajax.php") }}',
+            nonce: '{{ function("wp_create_nonce", "bonbird_franchise_lead") }}'
+        };
+    </script>
+{% endblock %}

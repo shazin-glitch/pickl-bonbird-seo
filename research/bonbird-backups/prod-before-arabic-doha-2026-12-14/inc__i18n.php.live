@@ -1,0 +1,141 @@
+<?php
+
+/* ==========================================================================
+   SITE LANGUAGES (Phase 6 start, Dec 2026)
+
+   Arabic pages live at /{market}/ar/... as child pages of the market home
+   (e.g. /om/ar/ is a child of /om/). The page hierarchy already decides the
+   market (inc/_market-context.php), so /om/ar/ gets Oman's menu, prices and
+   order apps with no extra work. This file adds the second dimension:
+   which LANGUAGE a page is in.
+
+   Config-driven, same pattern as inc/_franchise-i18n.php: a language exists
+   when inc/i18n/<code>.json exists. Adding Urdu or Korean later = one JSON
+   file, no code edit. English is the default and has no file.
+
+   A page is in language <code> when the first path segment AFTER its market
+   slug is <code> and inc/i18n/<code>.json exists. Everything else is 'en'.
+   Nothing here changes English output: every function returns the English
+   default when the current language is 'en'.
+   ========================================================================== */
+
+/** Language codes that have a strings file, e.g. array('ar'). */
+function bonbird_site_languages()
+{
+    static $codes = null;
+    if ($codes !== null) {
+        return $codes;
+    }
+    $codes = array();
+    foreach ((array) glob(__DIR__ . '/i18n/*.json') as $file) {
+        $code = basename($file, '.json');
+        if (preg_match('/^[a-z]{2}$/', $code)) {
+            $codes[] = $code;
+        }
+    }
+    return $codes;
+}
+
+/** The current page's language code ('en' unless under /{market}/<code>/). */
+function bonbird_current_language()
+{
+    static $lang = null;
+    if ($lang !== null) {
+        return $lang;
+    }
+    $lang = 'en';
+    if (!is_page()) {
+        return $lang;
+    }
+    $segments = explode('/', (string) get_page_uri(get_queried_object_id()));
+    if (count($segments) < 2) {
+        return $lang;
+    }
+    $market = get_term_by('slug', $segments[0], 'market');
+    if ($market && !is_wp_error($market) && in_array($segments[1], bonbird_site_languages(), true)) {
+        $lang = $segments[1];
+    }
+    return $lang;
+}
+
+/** Decoded strings file for a language (empty array for 'en' or a missing file). */
+function bonbird_i18n_strings($lang = null)
+{
+    static $cache = array();
+    $lang = $lang ?: bonbird_current_language();
+    if ($lang === 'en') {
+        return array();
+    }
+    if (!isset($cache[$lang])) {
+        $file = __DIR__ . '/i18n/' . $lang . '.json';
+        $data = is_readable($file) ? json_decode((string) file_get_contents($file), true) : null;
+        $cache[$lang] = is_array($data) ? $data : array();
+    }
+    return $cache[$lang];
+}
+
+/** Translate a fixed template string. Missing key = the English default. */
+function bonbird_t($key, $default = '')
+{
+    $strings = bonbird_i18n_strings();
+    return (isset($strings[$key]) && $strings[$key] !== '') ? $strings[$key] : $default;
+}
+
+/** Text direction for the current language ('ltr' unless the file says "_dir": "rtl"). */
+function bonbird_lang_dir()
+{
+    $strings = bonbird_i18n_strings();
+    return (isset($strings['_dir']) && $strings['_dir'] === 'rtl') ? 'rtl' : 'ltr';
+}
+
+/**
+ * Map an English page URL in the current market to its version in the current
+ * language, if that page exists and is published. Otherwise return the URL
+ * unchanged (English fallback, never a dead link).
+ */
+function bonbird_lang_url($url)
+{
+    $lang = bonbird_current_language();
+    if ($lang === 'en' || !$url) {
+        return $url;
+    }
+    $path  = trim((string) wp_parse_url($url, PHP_URL_PATH), '/');
+    $parts = $path === '' ? array() : explode('/', $path);
+    if (!$parts) {
+        return $url;
+    }
+    $market = get_term_by('slug', $parts[0], 'market');
+    if (!$market || is_wp_error($market) || (isset($parts[1]) && $parts[1] === $lang)) {
+        return $url;
+    }
+    array_splice($parts, 1, 0, $lang);
+    $page = get_page_by_path(implode('/', $parts));
+    return ($page && $page->post_status === 'publish') ? get_permalink($page) : $url;
+}
+
+/* Templates call these through Timber's fn(): fn('bonbird_t', 'key', 'English'). */
+add_filter('timber/context', function ($context) {
+    $context['lang']     = bonbird_current_language();
+    $context['lang_dir'] = bonbird_lang_dir();
+    return $context;
+});
+
+/** Arabic stylesheet + Arabic web fonts, only on pages in an RTL language. */
+add_action('wp_enqueue_scripts', function () {
+    if (bonbird_current_language() === 'en') {
+        return;
+    }
+    $strings = bonbird_i18n_strings();
+    if (!empty($strings['_fonts_css'])) {
+        wp_enqueue_style('bonbird-lang-fonts', $strings['_fonts_css'], array(), null);
+    }
+    $css = '/static/css/lang-' . bonbird_current_language() . '.css';
+    if (is_readable(get_stylesheet_directory() . $css)) {
+        wp_enqueue_style(
+            'bonbird-lang',
+            get_stylesheet_directory_uri() . $css,
+            array(),
+            filemtime(get_stylesheet_directory() . $css)
+        );
+    }
+}, 20);

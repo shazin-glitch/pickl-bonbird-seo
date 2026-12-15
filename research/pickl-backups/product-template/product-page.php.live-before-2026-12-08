@@ -1,0 +1,190 @@
+<?php
+
+/**
+ * pickl-core / product-page.php
+ * Product landing pages (Hot Dogs, Cheese Burgers, Chicken Sando, Fries):
+ * the fields editors fill, the market-aware links and the FAQ schema.
+ * The page itself is drawn by the theme's template-product.php.
+ *
+ * Replaces the Elementor versions of those pages. 23 Nov 2026 (design D:
+ * black and white base, pink #D31668 product cards, split locations banner).
+ * Loaded by mu-plugins/pickl-core.php (add 'product-page.php' to its list).
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+define('PICKL_PRODUCT_TEMPLATE', 'template-product.php');
+
+// The market these links should point to: the one in the URL, else UAE.
+function pickl_product_market()
+{
+    $iso = get_query_var('country');
+    if (is_object($iso) && isset($iso->slug)) {
+        $iso = $iso->slug;
+    }
+    $iso = $iso ? strtolower((string) $iso) : 'ae';
+    return preg_match('/^[a-z]{2}$/', $iso) ? $iso : 'ae';
+}
+
+function pickl_product_market_url($path)
+{
+    return home_url('/' . pickl_product_market() . '/' . trim($path, '/') . '/');
+}
+
+// Other pages that use this template, for "Explore more of our menu".
+function pickl_product_other_pages($exclude_id = 0)
+{
+    // Every product page, in the same order on every page (Page Attributes ->
+    // Order, then title). The template marks the current one; $exclude_id is
+    // kept for backwards compatibility and no longer removes anything.
+    return get_posts(array(
+        'post_type'      => 'page',
+        'post_status'    => 'publish',
+        'posts_per_page' => 12,
+        'meta_key'       => '_wp_page_template',
+        'meta_value'     => PICKL_PRODUCT_TEMPLATE,
+        'orderby'        => array('menu_order' => 'ASC', 'title' => 'ASC'),
+    ));
+}
+
+// Menu categories the "View on menu" buttons can jump to: read live from the
+// menu's own categories (post type pickl_menu_category), so a new category
+// shows up in the dropdown by itself. The menu page anchors each one as
+// /<market>/menu/#ssm-category-<ID>.
+function pickl_product_menu_categories()
+{
+    static $choices = null;
+    if ($choices !== null) {
+        return $choices;
+    }
+    $choices = array();
+    foreach (get_posts(array(
+        'post_type'      => 'pickl_menu_category',
+        'post_status'    => 'publish',
+        'posts_per_page' => 100,
+        'orderby'        => array('menu_order' => 'ASC', 'title' => 'ASC'),
+    )) as $category) {
+        $choices[(string) $category->ID] = $category->post_title;
+    }
+    return $choices;
+}
+
+// Fill the "Menu category" dropdown when the edit screen opens.
+add_filter('acf/load_field/key=field_pp_group_menu_cat', function ($field) {
+    $field['choices'] = pickl_product_menu_categories();
+    return $field;
+});
+
+// 1. Fields (ACF Pro), shown only on pages set to the "Product landing" template.
+add_action('acf/init', function () {
+    if (!function_exists('acf_add_local_field_group')) {
+        return;
+    }
+
+    $basic_editor = array('type' => 'wysiwyg', 'tabs' => 'visual', 'toolbar' => 'basic', 'media_upload' => 0);
+
+    acf_add_local_field_group(array(
+        'key'      => 'group_pickl_product_page',
+        'title'    => 'Product page',
+        'position' => 'acf_after_title',
+        'style'    => 'default',
+        'location' => array(array(array('param' => 'page_template', 'operator' => '==', 'value' => PICKL_PRODUCT_TEMPLATE))),
+        'fields'   => array(
+            array('key' => 'field_pp_tab_hero', 'label' => 'Hero', 'type' => 'tab'),
+            array('key' => 'field_pp_hero_eyebrow', 'name' => 'pp_hero_eyebrow', 'label' => 'Small label above the H1 (optional)',
+                  'type' => 'text', 'instructions' => 'e.g. "Hot dogs · Dubai".'),
+            array('key' => 'field_pp_hero_title', 'name' => 'pp_hero_title', 'label' => 'H1 heading',
+                  'type' => 'text', 'instructions' => 'The keyword-led main heading, e.g. "Pickl Hot Dogs, Straightforward, Done Right". Empty = page title.'),
+            array_merge($basic_editor, array('key' => 'field_pp_hero_text', 'name' => 'pp_hero_text', 'label' => 'Intro text')),
+            array('key' => 'field_pp_hero_strong', 'name' => 'pp_hero_strong', 'label' => 'Bold closing line (optional)', 'type' => 'text'),
+            array('key' => 'field_pp_hero_button_label', 'name' => 'pp_hero_button_label', 'label' => 'Secondary link label',
+                  'type' => 'text', 'default_value' => 'View menu',
+                  'instructions' => 'The main button is always "Order" (the market\'s Order page). This is the smaller link next to it.'),
+            array('key' => 'field_pp_hero_button_url', 'name' => 'pp_hero_button_url', 'label' => 'Secondary link URL (optional)',
+                  'type' => 'url', 'instructions' => 'Empty = the menu page of the visitor\'s market, at the first product group\'s menu category.'),
+            array('key' => 'field_pp_hero_image', 'name' => 'pp_hero_image', 'label' => 'Hero photo', 'type' => 'image',
+                  'return_format' => 'id', 'preview_size' => 'medium', 'instructions' => 'Shown next to the heading. Empty = the featured image.'),
+
+            array('key' => 'field_pp_tab_products', 'label' => 'Products', 'type' => 'tab'),
+            array('key' => 'field_pp_groups', 'name' => 'pp_groups', 'label' => 'Product groups', 'type' => 'repeater',
+                  'layout' => 'block', 'button_label' => 'Add group', 'collapsed' => 'field_pp_group_heading',
+                  'sub_fields' => array(
+                      array('key' => 'field_pp_group_label', 'name' => 'label', 'label' => 'Small label (optional)', 'type' => 'text',
+                            'instructions' => 'Shown as "01 · The builds". e.g. "The builds".'),
+                      array('key' => 'field_pp_group_heading', 'name' => 'heading', 'label' => 'Group heading', 'type' => 'text'),
+                      array_merge($basic_editor, array('key' => 'field_pp_group_intro', 'name' => 'intro', 'label' => 'Intro (optional)')),
+                      array('key' => 'field_pp_group_menu_cat', 'name' => 'menu_category', 'label' => 'Menu category',
+                            'type' => 'select', 'choices' => array(), 'allow_null' => 1,
+                            'instructions' => 'The "View on menu" buttons of this group jump to this category on the menu page.'),
+                      array('key' => 'field_pp_items', 'name' => 'items', 'label' => 'Products', 'type' => 'repeater',
+                            'layout' => 'table', 'button_label' => 'Add product',
+                            'sub_fields' => array(
+                                array('key' => 'field_pp_item_image', 'name' => 'image', 'label' => 'Photo', 'type' => 'image',
+                                      'return_format' => 'id', 'preview_size' => 'thumbnail'),
+                                array('key' => 'field_pp_item_name', 'name' => 'name', 'label' => 'Name', 'type' => 'text'),
+                                array('key' => 'field_pp_item_desc', 'name' => 'description', 'label' => 'Description',
+                                      'type' => 'textarea', 'rows' => 3, 'new_lines' => ''),
+                            )),
+                  )),
+
+            array('key' => 'field_pp_tab_blocks', 'label' => 'Story blocks', 'type' => 'tab'),
+            array('key' => 'field_pp_blocks', 'name' => 'pp_blocks', 'label' => 'Image + text blocks (optional)', 'type' => 'repeater',
+                  'layout' => 'block', 'button_label' => 'Add block', 'collapsed' => 'field_pp_block_heading',
+                  'sub_fields' => array(
+                      array('key' => 'field_pp_block_heading', 'name' => 'heading', 'label' => 'Heading', 'type' => 'text'),
+                      array_merge($basic_editor, array('key' => 'field_pp_block_text', 'name' => 'text', 'label' => 'Text')),
+                      array('key' => 'field_pp_block_image', 'name' => 'image', 'label' => 'Photo', 'type' => 'image',
+                            'return_format' => 'id', 'preview_size' => 'thumbnail'),
+                      array('key' => 'field_pp_block_side', 'name' => 'image_side', 'label' => 'Photo on the', 'type' => 'select',
+                            'choices' => array('right' => 'Right', 'left' => 'Left'), 'default_value' => 'right'),
+                  )),
+
+            array('key' => 'field_pp_tab_where', 'label' => 'Where to get it', 'type' => 'tab'),
+            array('key' => 'field_pp_where_heading', 'name' => 'pp_where_heading', 'label' => 'Banner heading', 'type' => 'text',
+                  'default_value' => 'Find your nearest Pickl', 'instructions' => 'The black and pink banner with the "See all locations" button.'),
+            array_merge($basic_editor, array('key' => 'field_pp_where_text', 'name' => 'pp_where_text', 'label' => 'Banner text with links to cities or venues (optional)')),
+
+            array('key' => 'field_pp_tab_explore', 'label' => 'Explore', 'type' => 'tab'),
+            array('key' => 'field_pp_explore_label', 'name' => 'pp_explore_label', 'label' => 'Short name in "Explore more of our menu"',
+                  'type' => 'text', 'instructions' => 'How this page appears on the other product pages, e.g. "Hot dogs". Empty = page title.'),
+
+            array('key' => 'field_pp_tab_faqs', 'label' => 'FAQs', 'type' => 'tab'),
+            array('key' => 'field_pp_faqs', 'name' => 'pp_faqs', 'label' => 'FAQs (optional)', 'type' => 'repeater',
+                  'layout' => 'block', 'button_label' => 'Add question', 'collapsed' => 'field_pp_faq_q',
+                  'sub_fields' => array(
+                      array('key' => 'field_pp_faq_q', 'name' => 'question', 'label' => 'Question', 'type' => 'text'),
+                      array('key' => 'field_pp_faq_a', 'name' => 'answer', 'label' => 'Answer', 'type' => 'textarea', 'rows' => 3, 'new_lines' => 'br'),
+                  )),
+            array('key' => 'field_pp_faq_schema', 'name' => 'pp_faq_schema', 'label' => 'Add FAQ schema for Google',
+                  'type' => 'true_false', 'ui' => 1, 'default_value' => 1,
+                  'instructions' => 'Turn off if Rank Math already adds FAQ schema to this page (only one of the two).'),
+        ),
+    ));
+});
+
+// 2. FAQ schema (FAQPage JSON-LD) from the same questions shown on the page.
+add_action('wp_head', function () {
+    if (!is_page() || !is_page_template(PICKL_PRODUCT_TEMPLATE) || !function_exists('get_field')) {
+        return;
+    }
+    $page_id = get_queried_object_id();
+    if (!get_field('pp_faq_schema', $page_id)) {
+        return;
+    }
+    $entities = array();
+    foreach ((array) get_field('pp_faqs', $page_id) as $faq) {
+        $q = isset($faq['question']) ? trim(wp_strip_all_tags($faq['question'])) : '';
+        $a = isset($faq['answer']) ? trim(wp_strip_all_tags($faq['answer'])) : '';
+        if ($q !== '' && $a !== '') {
+            $entities[] = array('@type' => 'Question', 'name' => $q,
+                                'acceptedAnswer' => array('@type' => 'Answer', 'text' => $a));
+        }
+    }
+    if ($entities) {
+        echo '<script type="application/ld+json">'
+            . wp_json_encode(array('@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $entities), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
+            . "</script>\n";
+    }
+}, 30);

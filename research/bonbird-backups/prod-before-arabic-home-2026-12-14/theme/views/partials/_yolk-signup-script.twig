@@ -1,0 +1,62 @@
+{# Progressive-enhancement JS for the newsletter signup (home block + Philosophy
+   modal). Posts to admin-ajax (window.YOLK_SIGNUP.url, printed by
+   inc/_yolk-signup.php) and shows the result inline instead of navigating away.
+   Binds every form.yolk-signup on the page; the data-bound guard makes it safe
+   to include this partial more than once on a single page. #}
+<script>
+(function () {
+    if (window.__yolkSignupBound) return;
+    window.__yolkSignupBound = true;
+
+    function bindAll() {
+        document.querySelectorAll('form.yolk-signup').forEach(function (form) {
+            if (form.dataset.bound) return;
+            form.dataset.bound = '1';
+
+            var message = form.querySelector('.yolk-signup-message');
+            var button  = form.querySelector('input[type=submit]');
+
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+
+                var email = form.querySelector('input[name=email]').value.trim();
+                if (!email || email.indexOf('@') === -1) {
+                    message.textContent = 'Please enter a valid email address.';
+                    return;
+                }
+
+                button.disabled = true;
+                message.textContent = 'One moment…';
+
+                var data = new FormData();
+                data.append('action', 'yolk_signup');
+                data.append('email', email);
+                data.append('market', (form.querySelector('input[name=market]') || {}).value || '');
+                data.append('website', (form.querySelector('input[name=website]') || {}).value || '');
+                data.append('page', window.location.href);
+
+                fetch(window.YOLK_SIGNUP.url, { method: 'POST', body: data })
+                    .then(function (r) { return r.json(); })
+                    .then(function (r) {
+                        message.textContent = (r.data && r.data.message)
+                            ? r.data.message
+                            : "Thanks - you're on the list.";
+                        if (r.success) { form.reset(); }
+                    })
+                    .catch(function () {
+                        message.textContent = 'Something went wrong. Please try again.';
+                    })
+                    .finally(function () {
+                        button.disabled = false;
+                    });
+            });
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bindAll);
+    } else {
+        bindAll();
+    }
+})();
+</script>

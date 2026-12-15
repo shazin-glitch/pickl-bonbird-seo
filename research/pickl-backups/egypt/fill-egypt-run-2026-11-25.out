@@ -1,0 +1,12 @@
+BACKUP_BYTES 3005
+park-st-east 3646 secs=3 faqs=3 lat=30.0078229 order=Y
+park-street-west 3645 secs=3 faqs=3 lat=30.0260104 order=Y
+madinaty 3644 secs=1 faqs=3 lat=30.072492 order=Y
+hyde-park 4417 secs=3 faqs=3 lat=29.975811 order=Y
+mall-of-egypt 7115 secs=1 faqs=3 lat= order=N
+al-alamein 7086 secs=1 faqs=3 lat=30.8639441 order=N
+north-lanes 7089 secs=2 faqs=3 lat= order=N
+playa-seashell 7093 secs=2 faqs=3 lat= order=N
+hacienda-red 7059 secs=1 faqs=3 lat= order=N
+HUB 164 includes=150,149,152,151,153 secs=3 faqs=4
+DONE

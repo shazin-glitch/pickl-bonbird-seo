@@ -1,0 +1,4 @@
+{"id":3757,"slug":"hot-dogs","tmpl":"template-product.php","rank_math_rich_snippet":"off","pp_faq_schema":"0","pp_faqs":"3"} -> rich='off' faq='0'
+{"id":3758,"slug":"fries","tmpl":"template-product.php","rank_math_rich_snippet":"off","pp_faq_schema":"0","pp_faqs":"3"} -> rich='off' faq='0'
+{"id":3752,"slug":"cheese-burger","tmpl":"template-product.php","rank_math_rich_snippet":"off","pp_faq_schema":"0","pp_faqs":"4"} -> rich='off' faq='0'
+{"id":3742,"slug":"chicken-sando","tmpl":"template-product.php","rank_math_rich_snippet":"off","pp_faq_schema":"0","pp_faqs":"3"} -> rich='off' faq='0'

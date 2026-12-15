@@ -1,0 +1,47 @@
+<!doctype html>
+{# A configured campaign can declare its own `lang` (e.g. the Arabic Iraq QR
+   page). Use it on <html> so the document language is correct for that page;
+   every other page falls back to the site language. `dir` stays on <body>
+   (see base-bare.twig) so RTL is scoped and never leaks site-wide (§13). #}
+{% set _comp = function('bonbird_get_competition_for_current_page') %}
+{# Franchise page ?lang=ko etc. (inc/_franchise-i18n.php) sets the document
+   language the same way a campaign's `lang` does. #}
+{% set _flang = function('bonbird_franchise_lang') %}
+<!--[if lt IE 9]><html class="no-js no-svg ie lt-ie9 lt-ie8 lt-ie7" {% if _comp.lang %}lang="{{ _comp.lang }}"{% elseif _flang %}lang="{{ _flang }}"{% else %}{{ site.language_attributes }}{% endif %}> <![endif]-->
+<!--[if IE 9]><html class="no-js no-svg ie ie9 lt-ie9 lt-ie8" {% if _comp.lang %}lang="{{ _comp.lang }}"{% elseif _flang %}lang="{{ _flang }}"{% else %}{{ site.language_attributes }}{% endif %}> <![endif]-->
+<!--[if gt IE 9]><!--><html class="no-js no-svg" {% if _comp.lang %}lang="{{ _comp.lang }}"{% elseif _flang %}lang="{{ _flang }}"{% else %}{{ site.language_attributes }}{% endif %}> <!--<![endif]-->
+<head>
+    <meta charset="{{ site.charset }}" />
+    {# NO <meta name="description"> here.
+
+       This line used to emit `content="{{ site.description }}"`, i.e. WP's
+       `blogdescription` option — which is EMPTY on this site. Yoast then emits
+       the real, per-page description later via wp_head(), so every one of the
+       75 published URLs shipped TWO description tags with the empty one FIRST.
+       Search engines are free to take the first, which means the authored Yoast
+       descriptions could be ignored site-wide.
+
+       A 2023-theme leftover that predates Yoast. Yoast owns descriptions now;
+       do not reintroduce a theme-level one. #}
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#C5131A">
+    {# PRELOAD the brand fonts — this, not the hosting location, is what fixes
+       the visible font swap.
+
+       Without it a font is only discovered after the browser has downloaded and
+       parsed app.css, so it arrives late and `font-display: swap` does exactly
+       what it says: paints a fallback, then swaps. Preloading starts the fetch
+       in the same round trip as the CSS, so the real font is normally in place
+       before first paint and no swap is seen.
+
+       Only the three faces actually used above the fold are preloaded —
+       preloading more would compete for bandwidth with the CSS and make the
+       problem worse. crossorigin is REQUIRED on font preloads even same-origin;
+       without it the browser fetches the file twice. #}
+    {% for font in fn('bonbird_preload_fonts') %}
+        <link rel="preload" href="{{ font }}" as="font" type="font/woff2" crossorigin>
+    {% endfor %}
+
+    {{function('wp_head')}}

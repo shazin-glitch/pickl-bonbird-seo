@@ -1,0 +1,115 @@
+<?php
+
+/* ==========================================================================
+   ORGANIZATION SCHEMA (JSON-LD) — market-aware, theme-owned.
+
+   MOVED OUT OF THE `header-footer` PLUGIN (the `hefo` option, `head` field),
+   where it was a hand-written blob injected into every page's <head>. Three
+   things were wrong with it and one thing was wrong with where it lived:
+
+     1. `areaServed` was ["AE","OM","SA","QA"] — **PK was missing entirely**, so
+        on Pakistan's own pages the site told Google the brand does not serve
+        Pakistan while rendering a Lahore locations page. "SA" (Saudi) was
+        listed despite there being no Saudi market.
+     2. `sameAs` listed only the .mena accounts, so Pakistan's real accounts
+        (@bonbird.pk) were never associated with the brand.
+     3. `url` and `logo` were absolute and hardcoded, so they would have kept
+        pointing at the old host after the pending domain migration.
+     4. Living in a plugin option made it invisible to code review — the same
+        class of hidden override as the Elementor/WPCode snippets this rebuild
+        removed — and it would vanish silently if the plugin were deactivated.
+
+   Now derived from the market registry (§12): adding a market adds its region
+   code and its social accounts here automatically, with no edit to this file.
+
+   NOTE: `hefo[head]` still carries the Google Tag Manager container
+   (GTM-58QXM44V) and `hefo[body]` its noscript iframe. Those were deliberately
+   LEFT in place — moving them risks double-firing analytics — but that means
+   **the header-footer plugin is now an analytics dependency**: deactivate it and
+   GTM disappears sitewide. tools/verify-cutover.py checks GTM is still present.
+   ========================================================================== */
+
+add_action('wp_head', 'bonbird_render_organization_schema', 5);
+
+function bonbird_render_organization_schema()
+{
+    // One Organization entity for the brand — emitted on every page, exactly as
+    // the plugin version was. Per-page/venue schema (LocalBusiness etc.) is a
+    // separate concern and deliberately not handled here.
+    if (is_admin() || is_feed()) {
+        return;
+    }
+
+    $logo = home_url('/wp-content/uploads/2025/05/Bonbird-Logo-English.png');
+
+    $areas  = array();
+    $social = array();
+
+    foreach (bonbird_get_market_terms() as $term) {
+        $market = bonbird_build_market_object($term);
+        if (!$market || empty($market['is_live'])) {
+            continue;   // a market that is not live yet is not "served"
+        }
+
+        if (!empty($market['hreflang_region'])) {
+            $areas[] = strtoupper($market['hreflang_region']);
+        }
+
+        foreach ($market['social_links'] as $link) {
+            if (!empty($link['url'])) {
+                $social[] = $link['url'];
+            }
+        }
+    }
+
+    $areas  = array_values(array_unique($areas));
+    $social = array_values(array_unique($social));
+
+    // Brand-level profiles that are not any single market's account. Kept from
+    // the original blob — these have no market equivalent to derive them from.
+    foreach (array(
+        'https://twitter.com/bonbirdmena',
+        'https://www.linkedin.com/company/bonbird-mena',
+    ) as $extra) {
+        if (!in_array($extra, $social, true)) {
+            $social[] = $extra;
+        }
+    }
+
+    $schema = array(
+        '@context'     => 'https://schema.org',
+        '@type'        => 'Organization',
+        'name'         => 'BonBird',
+        'url'          => home_url('/'),
+        'logo'         => $logo,
+        'description'  => 'BonBird is a premium fried chicken brand founded by Yolk Brands, offering hormone-free, antibiotic-free, high-quality chicken across the MENA region. Known for its bold flavors, signature fried chicken, tenders, burgers, wraps, and rice bowls, BonBird represents modern comfort food inspired by East London culture.',
+        'foundingDate' => '2023',
+        'parentOrganization' => array(
+            '@type' => 'Organization',
+            'name'  => 'Yolk Brands',
+            'url'   => 'https://yolkbrands.com',
+        ),
+        'email'        => 'hello@yolkbrands.com',
+        'contactPoint' => array(
+            array(
+                '@type'             => 'ContactPoint',
+                'contactType'       => 'Customer Support',
+                'email'             => 'hello@yolkbrands.com',
+                'areaServed'        => $areas,
+                'availableLanguage' => array('English', 'Arabic'),
+            ),
+        ),
+        'sameAs' => $social,
+        'brand'  => array(
+            '@type' => 'Brand',
+            'name'  => 'BonBird',
+            'logo'  => $logo,
+        ),
+        'keywords' => 'BonBird, fried chicken UAE, fried chicken Dubai, BonBird restaurant, BonBird MENA, premium chicken brand, Yolk Brands',
+        'slogan'   => 'The Bird That Hits Different',
+    );
+
+    echo "\n<script type=\"application/ld+json\">\n"
+        . wp_json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
+        . "\n</script>\n";
+}

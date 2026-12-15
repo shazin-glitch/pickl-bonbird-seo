@@ -1,0 +1,190 @@
+<?php
+/**
+ * Order page data: which delivery apps Pickl is on, per market.
+ *
+ * 1. Global Settings -> Delivery Partners: the catalogue of apps, set up
+ *    once (name + official black/white logo). Add a new app here.
+ * 2. Countries -> Edit a country -> "Order page: delivery partners": pick
+ *    apps from the catalogue and paste Pickl's link in each one. Row order
+ *    is the order on the page.
+ *
+ * The theme's page-order.php shows the list for the market in the URL
+ * (/ae/order/, /qa/order/...). 'order' must be in pickl_reserved_pagenames()
+ * in routing.php so those URLs exist.
+ * 26 Nov 2026.
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+// 1. Admin screen + fields (ACF Pro)
+add_action('acf/init', function () {
+    if (!function_exists('acf_add_options_sub_page') || !function_exists('acf_add_local_field_group')) {
+        return;
+    }
+
+    acf_add_options_sub_page(array(
+        'page_title'  => 'Delivery Partners',
+        'menu_title'  => 'Delivery Partners',
+        'menu_slug'   => 'pickl-delivery-partners',
+        'parent_slug' => 'theme-general-settings',
+        'capability'  => 'edit_posts',
+    ));
+
+    // Catalogue of apps (options page)
+    acf_add_local_field_group(array(
+        'key'    => 'group_pickl_delivery_partners',
+        'title'  => 'Delivery partners',
+        'fields' => array(
+            array(
+                'key'          => 'field_pickl_dp_list',
+                'label'        => 'Delivery apps',
+                'name'         => 'pickl_delivery_partners',
+                'type'         => 'repeater',
+                'instructions' => 'Every delivery app Pickl can be on, in any market. Use the official logo in black, as SVG if possible. Countries then pick from this list.',
+                'layout'       => 'table',
+                'button_label' => 'Add app',
+                'sub_fields'   => array(
+                    array(
+                        'key'          => 'field_pickl_dp_key',
+                        'label'        => 'ID',
+                        'name'         => 'key',
+                        'type'         => 'text',
+                        'instructions' => 'Lowercase, no spaces, never change it once used (talabat, deliveroo, noon-food).',
+                        'required'     => 1,
+                    ),
+                    array(
+                        'key'      => 'field_pickl_dp_name',
+                        'label'    => 'Name',
+                        'name'     => 'name',
+                        'type'     => 'text',
+                        'required' => 1,
+                    ),
+                    array(
+                        'key'           => 'field_pickl_dp_logo',
+                        'label'         => 'Logo (black)',
+                        'name'          => 'logo',
+                        'type'          => 'image',
+                        'return_format' => 'id',
+                        'preview_size'  => 'thumbnail',
+                    ),
+                ),
+            ),
+        ),
+        'location' => array(array(array(
+            'param'    => 'options_page',
+            'operator' => '==',
+            'value'    => 'pickl-delivery-partners',
+        ))),
+    ));
+
+    // Per-country list (Country term screen)
+    acf_add_local_field_group(array(
+        'key'    => 'group_pickl_country_order',
+        'title'  => 'Order page: delivery partners',
+        'fields' => array(
+            array(
+                'key'          => 'field_pickl_order_partners',
+                'label'        => 'Delivery apps in this market',
+                'name'         => 'order_partners',
+                'type'         => 'repeater',
+                'instructions' => 'Pick each app Pickl is on in this market and paste Pickl\'s page in that app. Drag rows to change the order. Empty = the order page says delivery isn\'t available yet.',
+                'layout'       => 'table',
+                'button_label' => 'Add app',
+                'sub_fields'   => array(
+                    array(
+                        'key'        => 'field_pickl_order_partner',
+                        'label'      => 'App',
+                        'name'       => 'partner',
+                        'type'       => 'select',
+                        'choices'    => array(), // filled from the catalogue below
+                        'allow_null' => 0,
+                        'required'   => 1,
+                    ),
+                    array(
+                        'key'      => 'field_pickl_order_url',
+                        'label'    => 'Pickl\'s link in this app',
+                        'name'     => 'url',
+                        'type'     => 'url',
+                        'required' => 1,
+                    ),
+                ),
+            ),
+        ),
+        'location' => array(array(array(
+            'param'    => 'taxonomy',
+            'operator' => '==',
+            'value'    => 'country',
+        ))),
+    ));
+});
+
+// The "App" dropdown lists the catalogue.
+add_filter('acf/load_field/key=field_pickl_order_partner', function ($field) {
+    $field['choices'] = array();
+    foreach (pickl_delivery_catalogue() as $key => $partner) {
+        $field['choices'][$key] = $partner['name'];
+    }
+    return $field;
+});
+
+// 2. Helpers
+
+// Catalogue: key => array('name' => ..., 'logo' => attachment ID or 0).
+function pickl_delivery_catalogue()
+{
+    static $catalogue = null;
+    if ($catalogue !== null) {
+        return $catalogue;
+    }
+    $catalogue = array();
+    $rows = function_exists('get_field') ? get_field('pickl_delivery_partners', 'option') : array();
+    foreach ((array) $rows as $row) {
+        $key = sanitize_title($row['key'] ?? '');
+        if ($key === '' || empty($row['name'])) {
+            continue;
+        }
+        $catalogue[$key] = array(
+            'name' => $row['name'],
+            'logo' => (int) ($row['logo'] ?? 0),
+        );
+    }
+    return $catalogue;
+}
+
+// The market in the URL ('ae' when there is none).
+function pickl_order_country_term()
+{
+    $iso = get_query_var('country');
+    if (is_object($iso) && isset($iso->slug)) {
+        $iso = $iso->slug;
+    }
+    $iso  = $iso ? strtolower((string) $iso) : 'ae';
+    $term = get_term_by('slug', $iso, 'country');
+    return ($term && !is_wp_error($term)) ? $term : null;
+}
+
+// Apps for a market, in order: list of array('name', 'url', 'logo_url').
+function pickl_order_partners($term)
+{
+    if (!$term || !function_exists('get_field')) {
+        return array();
+    }
+    $catalogue = pickl_delivery_catalogue();
+    $out       = array();
+    foreach ((array) get_field('order_partners', $term) as $row) {
+        $key = $row['partner'] ?? '';
+        $url = $row['url'] ?? '';
+        if ($url === '' || !isset($catalogue[$key])) {
+            continue;
+        }
+        $logo = $catalogue[$key]['logo'];
+        $out[] = array(
+            'name'     => $catalogue[$key]['name'],
+            'url'      => $url,
+            'logo_url' => $logo ? wp_get_attachment_url($logo) : '',
+        );
+    }
+    return $out;
+}

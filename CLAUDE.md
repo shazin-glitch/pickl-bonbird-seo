@@ -74,7 +74,7 @@
 
 ---
 
-## Current Version: v7.9.146
+## Current Version: v7.9.147
 
 See SETUP.md → session log for the complete build history.
 

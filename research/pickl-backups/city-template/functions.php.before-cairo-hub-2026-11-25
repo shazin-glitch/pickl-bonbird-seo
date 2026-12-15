@@ -1,0 +1,197 @@
+<?php
+// Admin theme setup
+require get_template_directory() . '/inc/functions/theme-setup.php';
+
+// Admin Theme Settings
+require get_template_directory() . '/inc/functions/theme-settings.php';
+
+// Admin login styling
+require get_template_directory() . '/inc/functions/admin-login-styling.php';
+
+// Load blocks
+require get_template_directory() . '/blocks/blocks.php';
+
+// Custom post types
+require get_template_directory() . '/inc/post-types/post-types.php';
+
+// Custom taxonomies
+require get_template_directory() . '/inc/taxonomies/taxonomies.php';
+
+// Register menus
+require get_template_directory() . '/inc/functions/register-menus.php';
+
+// Image sizes
+require get_template_directory() . '/inc/functions/image-sizes.php';
+
+// Colour Palette
+require get_template_directory() . '/inc/functions/gutenberg-color-palette.php';
+
+// Hide admin menu options
+require get_template_directory() . '/inc/functions/admin-menu.php';
+
+// Change currency format
+require get_template_directory() . '/inc/functions/change-currency.php';
+
+// Woocommerce supports
+require get_template_directory() . '/inc/functions/woocommerce-init.php';
+
+// Mailchimp
+require get_template_directory() . '/inc/functions/mailchimp.php';
+
+
+require_once get_template_directory() . '/inc/_yolk-signup.php';
+
+// Contact form → pipeline, only if the opt-in was ticked.
+add_action('gform_after_submission_1', function ($entry, $form) {      // 1 = Contact Us form ID
+    if (!function_exists('yolk_send_signup')) return;
+    if (trim(rgar($entry, '10.1')) === '') return;                     // 10.1 = "Keep me updated..." checkbox
+    $email = sanitize_email(rgar($entry, '2'));                        // 2 = email field ID
+    if (!is_email($email)) return;
+    yolk_send_signup($email, 'ae', rgar($entry, 'source_url'), 'contact_form', array(
+        'first_name' => sanitize_text_field(rgar($entry, '1.3')),      // GF name field: .3 = first
+        'last_name'  => sanitize_text_field(rgar($entry, '1.6')),      //               .6 = last
+    ));
+}, 10, 2);
+
+function pickl_enqueue_yolk_signup_script() {
+    wp_enqueue_script(
+        'yolk-signup-js',
+        get_template_directory_uri() . '/assets/js/signup.js',
+        array('jquery'),
+        null,
+        true
+    );
+}
+add_action('wp_enqueue_scripts', 'pickl_enqueue_yolk_signup_script');
+
+
+// Meta Pixel "Lead" conversion tracking for the franchise form (GF form ID 4).
+// Fires fbq('track','Lead') on the form's AJAX confirmation. See
+// assets/js/franchise-lead-tracking.js.
+function pickl_enqueue_franchise_lead_tracking() {
+    wp_enqueue_script(
+        'pickl-franchise-lead-tracking',
+        get_template_directory_uri() . '/assets/js/franchise-lead-tracking.js',
+        array('jquery'),
+        '1.2.0',
+        true
+    );
+}
+add_action('wp_enqueue_scripts', 'pickl_enqueue_franchise_lead_tracking');
+
+// Franchise leads (GF form 4) → shared Google Sheet, "Pickl Leads" tab.
+require_once get_template_directory() . '/inc/_franchise-sheet-sync.php';
+
+// Franchise leads (GF form 4) -> Franchise Leads tool (/api/ingest). Additive, own hook (prio 20), dormant until wp-config constants set.
+require_once get_template_directory() . '/inc/pickl-leads-ingest.php';
+
+
+// (Removed 29 Oct 2026: GeoIP redirect of Egyptian visitors to /egypt. The
+// GeoIP Detect plugin it relied on isn't installed, so it never ran.)
+
+if (!function_exists('pickl_get_live_menu_category_labels')) {
+    function pickl_get_live_menu_category_labels() {
+        if (!post_type_exists('pickl_menu_category')) {
+            return array();
+        }
+        $categories = get_posts(array(
+            'post_type'      => 'pickl_menu_category',
+            'post_status'    => 'publish',
+            'posts_per_page' => -1,
+            'meta_key'       => '_ssm_category_order',
+            'orderby'        => 'meta_value_num',
+            'order'          => 'ASC',
+        ));
+        return array_map(function ($cat) {
+            return strtoupper($cat->post_title);
+        }, $categories);
+    }
+}
+
+
+// Venue permalinks (/<iso>/<city>/<venue>/) moved to mu-plugins/pickl-core/locations.php (30 Oct 2026).
+
+
+
+// Job Postings plugin uses post type: jobs.
+// Force the public job URL base to /job/.
+add_filter('jobs_post_type/slug', function ($slug) {
+    return 'job';
+});
+
+// The /job/ and /jobs/ rewrite rules live in pickl-router.php's single
+// ordered rule list (moved 29 Oct 2026). The old 2-segment `location`
+// catch-all that sat here was removed: it was the last of 338 rules, so
+// WordPress's own page rule always matched first and it never fired.
+
+add_filter('nav_menu_link_attributes', function ($atts, $item, $args) {
+    if (!empty($item->url) && rtrim($item->url, '/') === 'https://eatpickl.com/uae-menu') {
+        $atts['target'] = '_blank';
+        $atts['rel'] = 'noopener noreferrer';
+    }
+
+    return $atts;
+}, 10, 3);
+
+
+// WordPress's canonical redirect is ON again (29 Oct 2026). The exceptions
+// for country, city and venue URLs are in pickl-router.php, section 4.
+
+
+// Rank Math builds canonical URLs from the matched Page/Post's own permalink,
+// which has no idea pickl-router.php serves every page through a /{country}/
+// prefix - so it was pointing every /ae/... (etc.) page's canonical at the
+// un-prefixed URL instead of the real one visitors are actually on. Override
+// it to use the current, actual request path instead.
+add_filter('rank_math/frontend/canonical', function ($canonical) {
+    $request_path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+    if (!$request_path) {
+        return $canonical;
+    }
+
+    $clean_path = '/' . trim($request_path, '/');
+    if ($clean_path !== '/') {
+        $clean_path .= '/';
+    }
+
+    return home_url($clean_path);
+});
+
+// hreflang: tell search engines the /{country}/ versions of the shared
+// pages (menu, locations, careers, etc. - the reserved pagename list from
+// pickl-router.php) are regional variants of each other, not duplicate
+// content. Country homepages get the same treatment.
+add_action('wp_head', function () {
+    $reserved_pagenames = function_exists('pickl_reserved_pagenames') ? pickl_reserved_pagenames() : [];
+
+    $request_path = trim((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/');
+    $segments = explode('/', $request_path);
+
+    $valid_slugs = function_exists('pickl_get_valid_country_slugs') ? pickl_get_valid_country_slugs() : [];
+    if (empty($valid_slugs)) {
+        return;
+    }
+
+    $is_home = count($segments) === 1 && in_array($segments[0], $valid_slugs, true);
+    $is_shared_page = count($segments) === 2 && in_array($segments[0], $valid_slugs, true) && in_array($segments[1], $reserved_pagenames, true);
+
+    if (!$is_home && !$is_shared_page) {
+        return;
+    }
+
+    $pagename = $is_shared_page ? $segments[1] : '';
+
+    foreach ($valid_slugs as $slug) {
+        $path = $pagename ? "/{$slug}/{$pagename}/" : "/{$slug}/";
+        printf('<link rel="alternate" hreflang="en-%s" href="%s" />' . "\n", esc_attr($slug), esc_url(home_url($path)));
+    }
+
+    $default_path = $pagename ? '/ae/' . $pagename . '/' : '/ae/';
+    printf('<link rel="alternate" hreflang="x-default" href="%s" />' . "\n", esc_url(home_url($default_path)));
+}, 5);
+
+
+
+
+// The single-select Country/City pickers on the Location edit screen moved to
+// mu-plugins/pickl-core/locations.php (30 Oct 2026).

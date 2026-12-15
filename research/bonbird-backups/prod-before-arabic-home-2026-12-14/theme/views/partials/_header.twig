@@ -1,0 +1,133 @@
+{# Header #}
+
+{% set headerColorClass = '' %}
+{% set logoColorClass = 'text-white' %}
+{% set navColorClass = '' %}
+{% set orderBtnClass = '' %}
+{% set menuBtnClass = '' %}
+{% set orderUrl = function('bonbird_get_tab_url', 'order') %}
+
+<div id="preload" class="preloader">
+</div>
+
+<header class="c-header {{headerColorClass}}" x-data="header" x-ref="header">
+
+    <div class="container relative grid h-full place-items-center">
+
+        {# Mobile menu btn #}
+        <button class="c-header__menu-btn {{menuBtnClass}}" @click="$dispatch('open-menu')" aria-label="Open menu">
+            <div class="patty"></div>
+            <div class="patty"></div>
+            <div class="patty"></div>
+        </button>
+
+        {# Site logo — market-aware home link (fixes the old get_home_url() bug) #}
+        <a
+            href="{{current_market.home_url}}"
+            class="c-header__site-logo {{logoColorClass}}"
+            x-ref="siteLogo"
+            data-flip-id
+            aria-label="Bonbird home"
+        >
+            {% include "partials/svg/_bonbird-logo.svg" %}
+        </a>
+
+        {# Order btn — restored, now driven by the market-aware `order` tab
+           (inc/_tab-matrix.php) instead of the old slice(4,1) positional hack
+           that silently grabbed "Philosophy" against real menu data. Existence-
+           gated: a market with no /order/ page yet simply gets no button,
+           never a dead link. #}
+        {# Icon is the brand-neutral Bonbird MASCOT (currentColor, so it follows
+           the button's text colour — red on the pill, white on mobile/hover).
+           Replaces the old Deliveroo drumstick, which misrepresented markets
+           where Deliveroo isn't a real platform. #}
+        {% if orderUrl %}
+            <a href="{{orderUrl}}" class="c-header__order-btn {{orderBtnClass}}">
+                {# "Order" always visible — the WORD is what signals the action;
+                   the mascot alone doesn't read as "order" (Shazin). On mobile
+                   it's text + mascot as plain marks on the red bar (no pill —
+                   a pill here overlapped the BONBIRD wordmark); desktop is a pill. #}
+                <span class="f-header">Order</span>
+                <span class="c-header__order-mascot" aria-hidden="true">{% include "partials/svg/_bonbird-mascot.svg" %}</span>
+            </a>
+        {% endif %}
+    </div>
+
+    {# Nav bar — config-driven, existence-gated, market-aware
+       (ARCHITECTURE.md §3a). Replaces slice(0,4)/slice(0,7) positional nav. #}
+    <div class="c-header__nav {{navColorClass}}">
+        <div class="flex items-center justify-center h-full">
+            <nav class="space-x-10">
+                {% for item in header_navigation %}
+                    <a href="{{item.link}}" class="uppercase f-detail text-red">{{item.title}}</a>
+                {% endfor %}
+            </nav>
+        </div>
+    </div>
+</header>
+
+<aside
+    class="c-menu"
+    x-data="menu"
+    x-show="open"
+    @open-menu.window="openMenu()"
+    x-cloak
+>
+    <div class="container relative flex flex-col items-center justify-center h-full">
+        <button class="c-menu__close-btn" :class="open ? 'menu-is-open' : ''" @click="closeMenu()" aria-label="Close menu">
+            <div class="patty"></div>
+            <div class="patty"></div>
+            <div class="patty"></div>
+        </button>
+
+        <a href="{{current_market.home_url}}" class="text-white c-menu__site-logo" aria-label="Bonbird home">
+            {% include "partials/svg/_bonbird-logo.svg" %}
+        </a>
+
+        {# Spacing lives in _c-menu.scss as a fluid `gap` now, not a fixed
+           space-y-10 utility — see the divergence note in that file. #}
+        <nav class="c-menu__nav">
+            {% for item in header_navigation %}
+                <div>
+                    <a href="{{item.link}}">
+                        {{item.title}}
+                    </a>
+                </div>
+            {% endfor %}
+        </nav>
+
+        {# Order — its OWN block, not a 9th item inside .c-menu__nav. 2023 put
+           the order button INSIDE that list (the .order-btn class still in
+           _c-menu.scss is that pattern); doing that again is exactly what
+           breaks the layout once there are 8 real nav items — see the
+           divergence note in _c-menu.scss for the measured reasoning. Existence-
+           gated like the header button: no /order/ page yet = no block. #}
+        {% if orderUrl %}
+            <a href="{{orderUrl}}" class="c-menu__order-btn">
+                <span>Order Now</span>
+                <span class="c-menu__order-mascot" aria-hidden="true">{% include "partials/svg/_bonbird-mascot.svg" %}</span>
+            </a>
+        {% endif %}
+
+        <div class="space-x-3 c-menu__social-links">
+            {# Market-aware — see the note in partials/_footer.twig. The old
+               Elementor hack only ever patched the FOOTER, so this panel showed
+               UAE accounts to Pakistani users even while the hack was live. #}
+            {% if current_market.social_links.facebook %}
+                <a href="{{current_market.social_links.facebook.url}}" aria-label="{{current_market.social_links.facebook.title}}" target="_blank" rel="noopener">
+                    {% include "/partials/svg/_facebook-icon.svg" %}
+                </a>
+            {% endif %}
+            {% if current_market.social_links.instagram %}
+                <a href="{{current_market.social_links.instagram.url}}" aria-label="{{current_market.social_links.instagram.title}}" target="_blank" rel="noopener">
+                    {% include "/partials/svg/_instagram-icon.svg" %}
+                </a>
+            {% endif %}
+            {% if current_market.social_links.tiktok %}
+                <a href="{{current_market.social_links.tiktok.url}}" aria-label="{{current_market.social_links.tiktok.title}}" target="_blank" rel="noopener">
+                    {% include "/partials/svg/_ticktok-icon.svg" %}
+                </a>
+            {% endif %}
+        </div>
+    </div>
+</aside>

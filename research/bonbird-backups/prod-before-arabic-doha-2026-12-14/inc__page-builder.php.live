@@ -1,0 +1,529 @@
+<?php
+/**
+ * _page-builder.php — helpers for the DATA-DRIVEN location & product page
+ * templates (Phase 2). These templates render a hybrid page:
+ *   - human/ACF data  : hero images, venue NAP/map, product cards
+ *   - post_content    : intro + SEO prose + an <h2>FAQs</h2> block (Nest-writable)
+ *   - auto/config     : category tiles, order/menu CTAs (market-aware)
+ *
+ * The 13 original UAE pages keep their static generated twigs; these helpers
+ * only power the new `template-location.php` / `template-product.php` pages.
+ */
+
+if (!defined('ABSPATH')) exit;
+
+/* These data-driven templates are edited as ACF fields + a simple prose/FAQ
+ * body. The block editor buries ACF field groups in a collapsed "Meta Boxes"
+ * drawer at the bottom; the CLASSIC editor renders them right under the title
+ * (position acf_after_title) — a much clearer data-entry screen. So use the
+ * classic editor for pages on the Bonbird Location / Product templates only.
+ * Admin-only: no effect on the front-end. */
+add_filter('use_block_editor_for_post', function ($use, $post) {
+    if ($post && in_array(get_page_template_slug($post->ID), array('template-location.php', 'template-product.php'), true)) {
+        return false;
+    }
+    return $use;
+}, 10, 2);
+
+/* ── Category tiles (market-aware) ────────────────────────────────────────
+ * Mirrors tools/_menu-map.php (the generator lib) but lives in the theme so
+ * the live templates can build tiles with no per-page data. Keyed by market
+ * slug because each market's B&P Menu has its own category IDs. UAE is seeded;
+ * a new market drops its map in via the `bonbird_menu_tiles` filter (or this
+ * array) — one place, no template edit. */
+function bonbird_menu_tiles($market_slug = 'ae') {
+    // bp-menu categories (ssm_menu_category) are a SINGLE shared set — every
+    // market's menu renders the same category anchor IDs (verified: /ae/menu/,
+    // /om/menu/, … all use #ssm-category-46781 etc.). So one curated tile map
+    // works for ALL markets; the menu BASE url is made market-aware separately
+    // (bonbird_menu_base). A market that ever drops a category can override via
+    // the filter (2nd arg = market slug).
+    $tiles = array(
+        // caption (UPPERCASE) => shared B&P menu category id, in display order
+        'BONE-IN'         => '46781',
+        'MELTS'           => '46785', // "The Melts" (was mislabelled "Sandwiches")
+        'TENDERS'         => '46782',
+        'CHICKEN BURGERS' => '46784',
+        'WRAPS'           => '46786',
+        'SIDES'           => '46788',
+    );
+    return apply_filters('bonbird_menu_tiles', $tiles, $market_slug ?: 'ae');
+}
+
+/* Menu hub URL for a market ('/ae/menu/'), reusing the market-aware tab
+ * resolver so it's existence-gated and never a dead link. */
+function bonbird_menu_base($market_slug = null) {
+    if (function_exists('bonbird_get_tab_url')) {
+        $u = bonbird_get_tab_url('menu');
+        if ($u) return $u;
+    }
+    return '/' . ($market_slug ?: 'ae') . '/menu/';
+}
+
+/* Tile image: category caption -> a representative image. Optional per-market
+ * override via filter; falls back to a neutral placeholder so a tile never
+ * renders broken. */
+function bonbird_tile_image($caption, $market_slug = 'ae') {
+    $imgs = apply_filters('bonbird_tile_images', array(
+        'BONE-IN'         => '/wp-content/uploads/2023/05/IMG_5616.jpg',
+        'MELTS'           => '/wp-content/uploads/2023/05/PCKL9612.jpg',
+        'TENDERS'         => '/wp-content/uploads/2026/07/WhatsApp-Image-2026-07-30-at-11.34.22-PM.jpeg',
+        'CHICKEN BURGERS' => '/wp-content/uploads/2026/07/Copy-of-Classic-Burger-2-1024x683.jpg',
+        'WRAPS'           => '/wp-content/uploads/2023/04/GOOD-GOOD-CHICKEN-WRAP-copy.jpg',
+        'SIDES'           => '/wp-content/uploads/2023/04/Fries.jpg',
+    ), $market_slug);
+    $key = strtoupper(trim($caption));
+    return isset($imgs[$key]) ? $imgs[$key] : '';
+}
+
+/* Full tiles model for a market: [ {caption, href, image}, ... ]. The template
+ * just loops this. */
+function bonbird_tiles_for($market_slug = 'ae') {
+    $base  = rtrim(bonbird_menu_base($market_slug), '/') . '/';
+    $out   = array();
+    foreach (bonbird_menu_tiles($market_slug) as $caption => $id) {
+        $out[] = array(
+            'caption' => $caption,
+            'href'    => $base . '#ssm-category-' . $id,
+            'image'   => bonbird_tile_image($caption, $market_slug),
+        );
+    }
+    return $out;
+}
+
+/* ── Venue map embed ──────────────────────────────────────────────────────
+ * Build a Google Maps embed iframe from a free-text query (the human types
+ * "Bonbird City Walk Dubai" in ACF). Returns '' when no query. */
+function bonbird_map_iframe($query, $label = 'Map') {
+    $query = trim((string) $query);
+    if ($query === '') return '';
+    $label = $label ?: 'Map';
+    return '<iframe loading="lazy" src="https://maps.google.com/maps?q='
+        . rawurlencode($query)
+        . '&t=m&z=16&output=embed&iwloc=near" title="' . esc_attr($label)
+        . '" aria-label="' . esc_attr($label) . '"></iframe>';
+}
+
+/* ── Venue helpers ────────────────────────────────────────────────────────
+ * Derive a tel: href from a display number (UAE E.164, drop the trunk 0) so
+ * tap-to-call always matches the shown number. Mirrors bb_fix_tel_hrefs in the
+ * generator. */
+function bonbird_tel_href($display) {
+    $display = trim((string) $display);
+    if ($display === '') return '';
+    // The ACF phone field asks for the international format (e.g. "+971 4 228
+    // 2656", "+92 300 1266725"). If a country code is present (leading "+"),
+    // keep it — NEVER force a single country. This used to hardcode +971, which
+    // produced broken tel: links for Oman/Qatar/Pakistan venues (e.g. a Lahore
+    // "+92 300 1266725" became "tel:+971923001266725"). If no "+" was given,
+    // fall back to the national digits rather than guessing a country.
+    $digits = preg_replace('/\D+/', '', $display);
+    if ($digits === '') return '';
+    return (strpos($display, '+') === 0) ? 'tel:+' . $digits : 'tel:' . $digits;
+}
+
+/* Google Maps "search" URL for the Directions button when no explicit link. */
+function bonbird_map_search_url($query) {
+    $query = trim((string) $query);
+    return $query === '' ? '' : 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($query);
+}
+
+/* Normalise one venue page's ACF into a flat array the venue-card partial
+ * renders. Used for the page's own card (venue) and for each child (city hub). */
+function bonbird_venue_data($post_id) {
+    $order    = get_field('order_link', $post_id);
+    $order_url = (is_array($order) && !empty($order['url']))
+        ? $order['url']
+        : (function_exists('bonbird_get_tab_url') ? bonbird_get_tab_url('order') : '/ae/order/');
+    $map_link  = get_field('map_link', $post_id);
+    $map_href  = (is_array($map_link) && !empty($map_link['url'])) ? $map_link['url'] : '';
+    $map_query = (string) get_field('map_query', $post_id);
+    $phone     = (string) get_field('phone', $post_id);
+    $title     = get_the_title($post_id);
+    return array(
+        'name'        => $title,
+        'url'         => get_permalink($post_id),
+        'address'     => (string) get_field('address', $post_id),
+        'hours'       => (string) get_field('hours', $post_id), // may contain <br>
+        'phone'       => $phone,
+        'tel'         => bonbird_tel_href($phone),
+        'map_iframe'  => $map_query ? bonbird_map_iframe($map_query, $title) : '',
+        'directions'  => $map_href ?: bonbird_map_search_url($map_query),
+        'order_url'   => $order_url,
+    );
+}
+
+/* Resolve a venue PAGE URL from a card title (e.g. "CITY//WALK" or "City Walk")
+ * for the Locations index block, which stores venue cards as ACF data with no
+ * link to the underlying venue post. Slugify the title and find a PUBLISHED
+ * venue page with that slug; when a market slug is given, prefer the match whose
+ * top-level ancestor is that market, so /om/locations/ links Oman venues (never
+ * a same-named UAE one). Returns '' when there's no matching page (e.g. a
+ * coming-soon venue) so the caller simply renders no link. Config-driven: a new
+ * market/venue needs no code change — it resolves from the page that exists. */
+function bonbird_venue_url_from_title($title, $market_slug = '') {
+    $slug = sanitize_title(str_replace(array('//', '/'), ' ', (string) $title));
+    if ($slug === '') return '';
+    $ids = get_posts(array(
+        'post_type'   => 'page',
+        'name'        => $slug,
+        'post_status' => 'publish',
+        'numberposts' => 5,
+        'fields'      => 'ids',
+        'no_found_rows' => true,
+    ));
+    if (!$ids) return '';
+    if ($market_slug === '') return get_permalink($ids[0]);
+    foreach ($ids as $pid) {
+        $anc = get_post_ancestors($pid);
+        $top = $anc ? end($anc) : $pid;
+        if (get_post_field('post_name', $top) === $market_slug) return get_permalink($pid);
+    }
+    return '';
+}
+
+/* City-hub pages for a market, for the Locations index "explore our cities" row
+ * (SEO: de-orphans the city-hub pages, which otherwise had no internal links —
+ * e.g. /ae/sharjah/ and /ae/abu-dhabi/). A city hub is a direct child of the
+ * market home that itself has child pages (its venues); leaf pages (menu, order,
+ * locations, …) have no children and are excluded. Works for the static UAE
+ * hubs and the dynamic intl hubs alike, and scales to any new market/city with
+ * no code change. Returns [ ['title'=>…, 'url'=>…], … ]. */
+function bonbird_city_hubs_for_market($market_slug) {
+    $market_slug = (string) $market_slug;
+    if ($market_slug === '') return array();
+    $home = get_page_by_path($market_slug);
+    if (!$home) return array();
+    $children = get_posts(array(
+        'post_type'   => 'page',
+        'post_parent' => $home->ID,
+        'post_status' => 'publish',
+        'numberposts' => 50,
+        'orderby'     => 'menu_order title',
+        'order'       => 'ASC',
+    ));
+    $hubs = array();
+    foreach ($children as $child) {
+        $kids = get_posts(array(
+            'post_type'   => 'page',
+            'post_parent' => $child->ID,
+            'post_status' => 'publish',
+            'numberposts' => 1,
+            'fields'      => 'ids',
+            'no_found_rows' => true,
+        ));
+        if ($kids) {
+            // Label from the SLUG, not the page title — hub titles are often
+            // SEO strings (e.g. Doha's is "Best Fried Chicken Doha"), which look
+            // absurd as a city chip. Slug → clean city name: "abu-dhabi" → "Abu
+            // Dhabi", "doha" → "Doha".
+            $hubs[] = array(
+                'title' => ucwords(str_replace('-', ' ', $child->post_name)),
+                'url'   => get_permalink($child->ID),
+            );
+        }
+    }
+    return $hubs;
+}
+
+/* ── FAQ split ────────────────────────────────────────────────────────────
+ * The page body (post_content) may end with an FAQ section authored as:
+ *     <h2>FAQs</h2>
+ *     <h3>Question?</h3><p>Answer.</p>
+ *     <h3>Question?</h3><p>Answer.</p> ...
+ * Split it out so the template can render the prose above and a styled
+ * accordion (+ FAQPage JSON-LD) below. This is the same shape the original
+ * generators (tools/build-*-pages.php) produced, in reverse.
+ *
+ * Returns: array( 'body' => html-before-faq, 'accordion' => html|'',
+ *                 'jsonld' => html|'', 'count' => int ).
+ * If no FAQ heading is found, body = the full html and the rest are empty. */
+function bonbird_split_faq($html) {
+    $empty = array('body' => (string) $html, 'accordion' => '', 'jsonld' => '', 'count' => 0);
+    $html = (string) $html;
+    if (stripos($html, '<h2') === false) return $empty;
+
+    // Regex-locate the FAQ h2 (FAQ / FAQs / Frequently Asked Questions, or the
+    // Arabic الأسئلة الشائعة on /{market}/ar/ pages).
+    if (!preg_match('#<h2\b[^>]*>\s*(?:FAQs?|Frequently\s+Asked\s+Questions|الأسئلة الشائعة)\s*</h2>#i', $html, $m, PREG_OFFSET_CAPTURE)) {
+        return $empty;
+    }
+    $faqStart = $m[0][1];
+    $body     = substr($html, 0, $faqStart);
+    $faqChunk = substr($html, $faqStart + strlen($m[0][0])); // after the h2
+
+    // Pull <h3>Q</h3> + following <p>…</p>(s) pairs, stopping at the next h2/h3.
+    if (!preg_match_all('#<h3\b[^>]*>(.*?)</h3>\s*((?:<p\b[^>]*>.*?</p>\s*)+)#is', $faqChunk, $pairs, PREG_SET_ORDER)) {
+        return array('body' => $body, 'accordion' => '', 'jsonld' => '', 'count' => 0);
+    }
+
+    $items    = array();
+    $details  = '';
+    $first    = true;
+    foreach ($pairs as $p) {
+        $q     = trim(html_entity_decode(strip_tags($p[1]), ENT_QUOTES));
+        $ansHtml = trim($p[2]);
+        $ansText = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($ansHtml), ENT_QUOTES)));
+        if ($q === '' || $ansText === '') continue;
+        $open    = $first ? ' open' : '';
+        $first   = false;
+        // Keep answer HTML (links) in the visible accordion; plain text in schema.
+        $details .= '<details' . $open . '><summary><h3>' . esc_html($q) . '</h3></summary>'
+                 . $ansHtml . '</details>' . "\n";
+        $items[]  = array(
+            '@type' => 'Question',
+            'name'  => $q,
+            'acceptedAnswer' => array('@type' => 'Answer', 'text' => $ansText),
+        );
+    }
+    if (!$items) {
+        return array('body' => $body, 'accordion' => '', 'jsonld' => '', 'count' => 0);
+    }
+
+    $accordion = "<section class=\"bb-section\"><div class=\"container bb-faq\">\n<h2>"
+               . esc_html(function_exists('bonbird_t') ? bonbird_t('faq.heading', 'FAQs') : 'FAQs') . "</h2>\n"
+               . $details . "</div></section>\n";
+    $schema    = array('@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $items);
+    $jsonld    = '<script type="application/ld+json">'
+               . wp_json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
+               . '</script>' . "\n";
+
+    return array('body' => $body, 'accordion' => $accordion, 'jsonld' => $jsonld, 'count' => count($items));
+}
+
+/* ── Lead / body split ────────────────────────────────────────────────────
+ * Split the (FAQ-stripped) prose into the LEAD — everything before the first
+ * <h2> — and the REST. The location/product templates render the lead INSIDE
+ * the red hero (under the H1, above the CTAs), matching the original static
+ * pages (e.g. /ae/dubai/), and the rest in the section below. If there is no
+ * <h2>, lead is empty and the whole thing stays below the hero as before.
+ *
+ * Returns: array( 'lead' => html-before-first-h2, 'rest' => html-from-first-h2 ). */
+function bonbird_split_lead($html) {
+    $html = (string) $html;
+    if (!preg_match('#<h2\b#i', $html, $m, PREG_OFFSET_CAPTURE)) {
+        return array('lead' => '', 'rest' => $html);
+    }
+    $pos = $m[0][1];
+    return array(
+        'lead' => trim(substr($html, 0, $pos)),
+        'rest' => trim(substr($html, $pos)),
+    );
+}
+
+/* ── Venue Restaurant schema (JSON-LD) ─────────────────────────────────────
+ * One schema.org Restaurant block per VENUE page, built from the venue's own
+ * ACF. Market-aware addressCountry (AE/OM/QA/PK) — NEVER hardcoded. Emits only
+ * fields that have data (empty ones are omitted). No aggregateRating/review
+ * stars (Google penalises self-published ratings). Hours are best-effort
+ * parsed; if a venue's format doesn't parse cleanly the whole
+ * openingHoursSpecification is omitted rather than shipping wrong hours.
+ * Call from the venue branch of template-location.twig only — never hubs/products. */
+function bonbird_market_country($market) {
+    $map = array('ae' => 'AE', 'om' => 'OM', 'qa' => 'QA', 'pk' => 'PK');
+    return isset($map[$market]) ? $map[$market] : strtoupper((string) $market);
+}
+
+/* Per-market Instagram profile for schema sameAs (one source for both venue
+ * types). UAE + regional default = bonbird.mena; markets with own accounts override. */
+function bonbird_market_social($market) {
+    $map = array(
+        'ae' => 'https://www.instagram.com/bonbird.mena/',
+        'om' => 'https://www.instagram.com/bonbird.oman/',
+        'qa' => 'https://www.instagram.com/bonbird.qatar/',
+        'pk' => 'https://www.instagram.com/bonbird.pk/',
+    );
+    return isset($map[$market]) ? $map[$market] : '';
+}
+
+/* ACF-driven venue (template-location.php, page_type=venue) → build the data
+ * array and hand it to the shared builder. */
+function bonbird_venue_schema($post_id, $market_slug = '') {
+    if (get_field('page_type', $post_id) !== 'venue') return '';
+
+    $market = $market_slug ?: get_post_field('post_name', (function ($id) {
+        $a = get_post_ancestors($id); return $a ? end($a) : $id;
+    })($post_id));
+    $parent_id = wp_get_post_parent_id($post_id);
+    $hero = get_field('hero_images', $post_id);
+    $ml   = get_field('map_link', $post_id);
+
+    return bonbird_build_restaurant_schema(array(
+        'url'           => get_permalink($post_id),
+        'name'          => get_the_title($post_id),
+        'streetAddress' => trim((string) get_field('address', $post_id)),
+        'locality'      => $parent_id ? ucwords(str_replace('-', ' ', get_post_field('post_name', $parent_id))) : '',
+        'country'       => bonbird_market_country($market),
+        'menu_market'   => $market,
+        'telephone'     => trim((string) get_field('phone', $post_id)),
+        'hours'         => (string) get_field('hours', $post_id),
+        'image'         => (is_array($hero) && isset($hero[0]['url'])) ? $hero[0]['url'] : '',
+        'map'           => (is_array($ml) && !empty($ml['url'])) ? $ml['url'] : '',
+        'lat'           => trim((string) get_field('latitude', $post_id)),
+        'lng'           => trim((string) get_field('longitude', $post_id)),
+    ));
+}
+
+/* Shared Restaurant-schema builder. Takes a flat data array (so both ACF venues
+ * and the static-twig UAE venues share ONE code path). Omits empty fields; never
+ * emits aggregateRating. Keys: url, name, country, menu_market (required-ish) +
+ * optional streetAddress, locality, telephone, hours, image, map, lat, lng. */
+function bonbird_build_restaurant_schema($d) {
+    if (empty($d['url']) || empty($d['name'])) return '';
+
+    $schema = array(
+        '@context' => 'https://schema.org',
+        '@type'    => 'Restaurant',
+        '@id'      => $d['url'] . '#restaurant',
+        'name'     => $d['name'],
+        'url'      => $d['url'],
+    );
+    if (!empty($d['image']))     $schema['image'] = $d['image'];
+    if (!empty($d['telephone'])) $schema['telephone'] = $d['telephone'];
+
+    $address = array('@type' => 'PostalAddress');
+    if (!empty($d['streetAddress'])) $address['streetAddress'] = $d['streetAddress'];
+    if (!empty($d['locality']))      $address['addressLocality'] = $d['locality'];
+    $address['addressCountry'] = !empty($d['country']) ? $d['country'] : 'AE';
+    $schema['address'] = $address;
+
+    if (isset($d['lat'], $d['lng']) && $d['lat'] !== '' && $d['lng'] !== ''
+        && is_numeric($d['lat']) && is_numeric($d['lng'])) {
+        $schema['geo'] = array('@type' => 'GeoCoordinates', 'latitude' => (float) $d['lat'], 'longitude' => (float) $d['lng']);
+    }
+
+    if (!empty($d['hours'])) {
+        $oh = bonbird_parse_hours($d['hours']);
+        if ($oh) $schema['openingHoursSpecification'] = $oh;
+    }
+
+    $schema['servesCuisine'] = array('Fried Chicken', 'Chicken', 'Burgers');
+    $schema['menu'] = home_url('/' . (!empty($d['menu_market']) ? $d['menu_market'] : 'ae') . '/menu/');
+
+    $same_as = array();
+    if (!empty($d['map'])) { $schema['hasMap'] = $d['map']; $same_as[] = $d['map']; }
+    $social = bonbird_market_social(!empty($d['menu_market']) ? $d['menu_market'] : '');
+    if ($social) $same_as[] = $social;
+    if ($same_as) $schema['sameAs'] = $same_as;
+
+    $schema['brand'] = array('@type' => 'Brand', 'name' => 'Bonbird');
+
+    return '<script type="application/ld+json">'
+        . wp_json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
+        . '</script>' . "\n";
+}
+
+/* The 5 legacy UAE venues render from static Twig (no ACF), so their NAP lives
+ * in this ONE config array (single source), emitted via bonbird_static_venue_schema
+ * from each page-{slug}.twig. Coordinates fill in as available (City Walk + Aljada
+ * carry precise coords from their Google place links; the rest await coords). */
+function bonbird_static_uae_venues() {
+    return apply_filters('bonbird_static_uae_venues', array(
+        'city-walk' => array(
+            'url' => home_url('/ae/dubai/city-walk/'), 'name' => 'Bonbird City Walk',
+            'image' => home_url('/wp-content/uploads/2026/08/Bonbird-City-Walk.webp'),
+            'streetAddress' => 'Building 9, City Walk', 'locality' => 'Dubai', 'country' => 'AE', 'menu_market' => 'ae',
+            'telephone' => '+971 4 228 2656', 'hours' => 'Monday-Sunday 10.30am-2am',
+            'map' => 'https://www.google.com/maps/place/Bonbird+Chicken+Shop/@25.205201,55.2630474,17z/',
+            'lat' => '25.205201', 'lng' => '55.2630474',
+        ),
+        'mirdif' => array(
+            'url' => home_url('/ae/dubai/mirdif/'), 'name' => 'Bonbird Mirdif',
+            'image' => home_url('/wp-content/uploads/2026/08/Bonbird-City-Centre-Mirdif.webp'),
+            'streetAddress' => 'City Centre Mirdif', 'locality' => 'Dubai', 'country' => 'AE', 'menu_market' => 'ae',
+            'telephone' => '+971 4 396 4391', 'hours' => 'Sunday-Thursday 10am-12am<br>Friday-Saturday 10am-1am',
+            'map' => 'https://maps.app.goo.gl/X7VpxbMw14SvWvkw9', 'lat' => '25.21768403437929', 'lng' => '55.40865206129302',
+        ),
+        'motor-city' => array(
+            'url' => home_url('/ae/dubai/motor-city/'), 'name' => 'Bonbird Motor City',
+            'image' => home_url('/wp-content/uploads/2026/08/Bonbird-Motor-City.webp'),
+            'streetAddress' => 'Ribbon Mall', 'locality' => 'Dubai', 'country' => 'AE', 'menu_market' => 'ae',
+            'telephone' => '+971 4 451 2506', 'hours' => 'Sunday-Thursday 10.30am-12am<br>Friday-Saturday 10.30am-2am',
+            'map' => 'https://maps.app.goo.gl/tcaGZBekset87qX19', 'lat' => '25.045754018983484', 'lng' => '55.24025439628497',
+        ),
+        'aljada' => array(
+            'url' => home_url('/ae/sharjah/aljada/'), 'name' => 'Bonbird Aljada',
+            'image' => home_url('/wp-content/uploads/2026/08/AlJada3.jpg'),
+            'streetAddress' => 'Aljada', 'locality' => 'Sharjah', 'country' => 'AE', 'menu_market' => 'ae',
+            'telephone' => '+971 6 524 1170', 'hours' => 'Monday-Sunday 11:00am-1am',
+            'map' => 'https://www.google.com/maps/place/Bonbird/@25.3170556,55.4758333,17z/',
+            'lat' => '25.3170556', 'lng' => '55.4758333',
+        ),
+        'khalifa-city' => array(
+            'url' => home_url('/ae/abu-dhabi/khalifa-city/'), 'name' => 'Bonbird Khalifa City',
+            'image' => home_url('/wp-content/uploads/2026/08/Bonbird-Gardens-Plaza.webp'),
+            'streetAddress' => 'Gardens Plaza, Khalifa City', 'locality' => 'Abu Dhabi', 'country' => 'AE', 'menu_market' => 'ae',
+            'telephone' => '+971 2 449 2399', 'hours' => 'Monday-Sunday 10am-1am',
+            'map' => 'https://maps.app.goo.gl/Lj37tGn4GAaSq6Bv6', 'lat' => '24.433015655592325', 'lng' => '54.5662304007315',
+        ),
+    ));
+}
+
+/* Emit Restaurant JSON-LD for one static UAE venue (called from its twig). */
+function bonbird_static_venue_schema($slug) {
+    $v = bonbird_static_uae_venues();
+    return isset($v[$slug]) ? bonbird_build_restaurant_schema($v[$slug]) : '';
+}
+
+/* Parse a free-text hours field into schema openingHoursSpecification entries.
+ * Handles day ranges/lists + 12h times, e.g. "Mon-Thu 12pm-12am",
+ * "Mon-Sun 11am-2am", "Monday-Sunday 10.30am-2am", one group per <br>/line.
+ * Returns an array of specs, or null if ANY line fails to parse (all-or-nothing,
+ * so partial/garbled hours are never shipped). */
+function bonbird_parse_hours($hours) {
+    $hours = trim((string) $hours);
+    if ($hours === '') return null;
+
+    $days = array('mon' => 'Monday', 'tue' => 'Tuesday', 'wed' => 'Wednesday', 'thu' => 'Thursday',
+                  'fri' => 'Friday', 'sat' => 'Saturday', 'sun' => 'Sunday');
+    $order = array_keys($days);
+
+    $lines = preg_split('#<br\s*/?>|\r\n|\n|\r#i', $hours);
+    $out = array();
+
+    foreach ($lines as $line) {
+        $line = trim(strip_tags($line));
+        if ($line === '') continue;
+
+        // <day-or-range> <start>-<end>
+        if (!preg_match('#^([a-z]{3,9})\s*(?:-|–|to)\s*([a-z]{3,9})\s+(.+)$#i', $line, $m)
+            && !preg_match('#^([a-z]{3,9})()\s+(.+)$#i', $line, $m)) {
+            return null; // unrecognised shape
+        }
+        $d1 = strtolower(substr($m[1], 0, 3));
+        $d2 = $m[2] !== '' ? strtolower(substr($m[2], 0, 3)) : $d1;
+        $timePart = $m[3];
+
+        if (!isset($days[$d1]) || !isset($days[$d2])) return null;
+
+        // Expand the day range (wrapping if needed, e.g. Fri-Mon).
+        $i1 = array_search($d1, $order); $i2 = array_search($d2, $order);
+        $span = array();
+        for ($i = $i1; ; $i = ($i + 1) % 7) { $span[] = $days[$order[$i]]; if ($i === $i2) break; if (count($span) > 7) return null; }
+
+        if (!preg_match('#(\d{1,2})(?:[.:](\d{2}))?\s*(am|pm)\s*(?:-|–|to|until)\s*(\d{1,2})(?:[.:](\d{2}))?\s*(am|pm)#i', $timePart, $t)) {
+            return null;
+        }
+        $opens  = bonbird_to_24h($t[1], $t[2], $t[3]);
+        $closes = bonbird_to_24h($t[4], $t[5], $t[6]);
+        if ($opens === null || $closes === null) return null;
+
+        $out[] = array(
+            '@type'     => 'OpeningHoursSpecification',
+            'dayOfWeek' => $span,
+            'opens'     => $opens,
+            'closes'    => $closes,
+        );
+    }
+    return $out ? $out : null;
+}
+
+/* 12h → "HH:MM" 24h. 12am→00:00, 12pm→12:00. */
+function bonbird_to_24h($h, $min, $ampm) {
+    $h = (int) $h; $min = $min === '' || $min === null ? 0 : (int) $min;
+    if ($h < 1 || $h > 12 || $min > 59) return null;
+    $ampm = strtolower($ampm);
+    if ($ampm === 'am') { if ($h === 12) $h = 0; }
+    else { if ($h !== 12) $h += 12; }
+    return sprintf('%02d:%02d', $h, $min);
+}

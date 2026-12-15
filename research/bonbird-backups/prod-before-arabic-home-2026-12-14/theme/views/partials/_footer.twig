@@ -1,0 +1,80 @@
+<!-- FOOTER -->
+
+{# <footer id="footer" class="fixed bottom-0 left-0 flex items-center justify-center w-full bg-white" x-data="footer">
+
+    <a href="{{ site.url }}" class="py-2 lg:py-4">
+        {% include "./partials/svg/_yolk-logo.svg" %}
+    </a>
+
+    <a href="{{post.instagram}}" target="_blank" class="absolute transform -translate-y-1/2 right-[var(--outer-gutter)] top-1/2 w-[30px] h-[30px] md:w-[40px] md:h-[40px]">
+        <svg class="w-full h-full" width="47" height="47" viewBox="0 0 47 47" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M15.6657 23.4827C15.6657 19.1598 19.1713 15.6545 23.4967 15.6545C27.8222 15.6545 31.3296 19.1598 31.3296 23.4827C31.3296 27.8055 27.8222 31.3108 23.4967 31.3108C19.1713 31.3108 15.6657 27.8055 15.6657 23.4827ZM11.4314 23.4827C11.4314 30.1423 16.8331 35.5407 23.4967 35.5407C30.1604 35.5407 35.562 30.1423 35.562 23.4827C35.562 16.823 30.1604 11.4246 23.4967 11.4246C16.8331 11.4246 11.4314 16.823 11.4314 23.4827ZM33.2201 10.9465C33.2198 11.5038 33.385 12.0487 33.6946 12.5122C34.0043 12.9758 34.4445 13.3371 34.9596 13.5506C35.4747 13.7641 36.0417 13.8201 36.5886 13.7116C37.1356 13.6031 37.6382 13.3349 38.0326 12.941C38.4271 12.547 38.6959 12.045 38.8049 11.4985C38.9139 10.9519 38.8583 10.3853 38.6451 9.8703C38.4319 9.3553 38.0707 8.915 37.6071 8.6052C37.1435 8.2954 36.5985 8.1299 36.0408 8.1297H36.0397C35.2922 8.13 34.5754 8.4269 34.0467 8.955C33.518 9.4832 33.2207 10.1994 33.2201 10.9465ZM14.0041 42.597C11.7132 42.4927 10.4681 42.1113 9.6406 41.7892C8.5436 41.3623 7.7609 40.854 6.9379 40.0327C6.115 39.2113 5.6056 38.4298 5.1804 37.3335C4.8578 36.5069 4.4762 35.2621 4.3721 32.9726C4.2582 30.4974 4.2354 29.7538 4.2354 23.4828C4.2354 17.2118 4.2601 16.4704 4.3721 13.993C4.4764 11.7036 4.8608 10.4612 5.1804 9.6322C5.6074 8.5358 6.1161 7.7536 6.9379 6.9311C7.7598 6.1087 8.5417 5.5996 9.6406 5.1746C10.4677 4.8523 11.7132 4.4709 14.0041 4.3668C16.4808 4.253 17.2248 4.2303 23.4967 4.2303C29.7687 4.2303 30.5134 4.2549 32.9922 4.3668C35.2831 4.4711 36.5262 4.8553 37.3557 5.1746C38.4527 5.5996 39.2354 6.1098 40.0584 6.9311C40.8813 7.7525 41.3889 8.5358 41.8159 9.6322C42.1385 10.4588 42.5201 11.7036 42.6242 13.993C42.7381 16.4704 42.7609 17.2118 42.7609 23.4828C42.7609 29.7538 42.7381 30.4953 42.6242 32.9726C42.5199 35.2621 42.1364 36.5065 41.8159 37.3335C41.3889 38.4298 40.8802 39.2121 40.0584 40.0327C39.2365 40.8532 38.4527 41.3623 37.3557 41.7892C36.5286 42.1115 35.2831 42.4929 32.9922 42.597C30.5155 42.7108 29.7715 42.7335 23.4967 42.7335C17.222 42.7335 16.48 42.7108 14.0041 42.597ZM13.8095 0.1422C11.3081 0.2561 9.5989 0.652399 8.1062 1.2329C6.5603 1.8324 5.2516 2.6366 3.9439 3.9415C2.6361 5.2464 1.8335 6.5564 1.2337 8.1013C0.6528 9.5941 0.2562 11.3014 0.1423 13.8012C0.0264997 16.305 0 17.1055 0 23.4827C0 29.8598 0.0264997 30.6603 0.1423 33.1641C0.2562 35.6641 0.6528 37.3712 1.2337 38.864C1.8335 40.408 2.6363 41.7195 3.9439 43.0238C5.2514 44.3281 6.5603 45.1312 8.1062 45.7324C9.6017 46.3129 11.3081 46.7092 13.8095 46.8231C16.3161 46.9369 17.1158 46.9653 23.4967 46.9653C29.8777 46.9653 30.6787 46.9388 33.184 46.8231C35.6855 46.7092 37.3937 46.3129 38.8873 45.7324C40.4323 45.1312 41.7419 44.3287 43.0496 43.0238C44.3573 41.7189 45.1583 40.408 45.7598 38.864C46.3406 37.3712 46.7392 35.6639 46.8512 33.1641C46.9651 30.6584 46.9916 29.8598 46.9916 23.4827C46.9916 17.1055 46.9651 16.305 46.8512 13.8012C46.7373 11.3012 46.3406 9.5931 45.7598 8.1013C45.1583 6.5573 44.3553 5.2485 43.0496 3.9415C41.7439 2.6346 40.4323 1.8324 38.8892 1.2329C37.3937 0.652399 35.6853 0.2542 33.1859 0.1422C30.6805 0.0284005 29.8796 0 23.4986 0C17.1177 0 16.3161 0.0265005 13.8095 0.1422Z" fill="#C5131A"/>
+        </svg>
+    </a>
+
+</footer> #}
+
+<footer class="c-footer">
+    <div class="container">
+        <div class="space-y-10 lg:space-y-20 lg:px-1-cols">
+            <div>
+                {# Market-aware: a market with its own account (Pakistan =
+                   @bonbird.pk) gets it, everyone else inherits the global
+                   Site Options link. Replaces Elementor snippet 523, which
+                   rewrote these hrefs with JS on one page id — see
+                   bonbird_build_market_social_links(). #}
+                <div class="space-x-5 c-footer__social-links">
+                    {% if current_market.social_links.facebook %}
+                        <a href="{{current_market.social_links.facebook.url}}" aria-label="{{current_market.social_links.facebook.title}}" target="_blank" rel="noopener">
+                            {% include "/partials/svg/_facebook-icon.svg" %}
+                        </a>
+                    {% endif %}
+                    {% if current_market.social_links.instagram %}
+                        <a href="{{current_market.social_links.instagram.url}}" aria-label="{{current_market.social_links.instagram.title}}" target="_blank" rel="noopener">
+                            {% include "/partials/svg/_instagram-icon.svg" %}
+                        </a>
+                    {% endif %}
+                    {% if current_market.social_links.tiktok %}
+                        <a href="{{current_market.social_links.tiktok.url}}" aria-label="{{current_market.social_links.tiktok.title}}" target="_blank" rel="noopener">
+                            {% include "/partials/svg/_ticktok-icon.svg" %}
+                        </a>
+                    {% endif %}
+                </div>
+
+                <div class="text-center f-detail">DON’T BE A STRANGER, SAY HELLO</div>
+            </div>
+
+            <nav>
+                {# Columns come from `footer_col` on each tab in the matrix
+                   (bonbird_build_footer_columns()), NOT from slicing the flat nav
+                   by fixed offsets.
+
+                   The old slice(0,3)/slice(3,2)/slice(5,2)/slice(7,2) produced the
+                   intended 3/2/2/2 only while there were exactly 9 items in exactly
+                   that order. The nav is existence-gated (§3a), so a market missing
+                   any footer tab shortened the list and shifted EVERY later column —
+                   latent here only because all four markets currently have all 9.
+                   Same failure shape as the header's old slice(4,1). #}
+                <div class="c-footer__grid-wrapper">
+                    <div class="space-y-5 col-1">
+                        <a href="https://yolkbrands.com" target="_blank" rel="noopener" aria-label="Yolk Brands" class="w-20 md:w-28 lg:w-32">
+                            {% include "partials/svg/_yolk-logo-full.svg" %}
+                        </a>
+                        <span class="block f-body-xxs">BONBIRD is a Yolk <br> Brands company.</span>
+                    </div>
+                    {% for col, items in function('bonbird_build_footer_columns') %}
+                        <div class="col-{{ col }}">
+                            {% for item in items %}
+                                <div>
+                                    <a href="{{item.link}}">{{item.title}}</a>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% endfor %}
+                </div>
+            </nav>
+
+            <div class="text-center f-body-xs">{{options.legal_copy}}</div>
+        </div>
+    </div>
+</footer>

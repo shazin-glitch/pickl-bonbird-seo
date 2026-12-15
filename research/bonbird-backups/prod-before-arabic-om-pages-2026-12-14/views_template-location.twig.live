@@ -1,0 +1,97 @@
+{% extends "base.twig" %}
+
+{# ────────────────────────────────────────────────────────────────────────
+   DATA-DRIVEN location page (Phase 2) — routed via the "Bonbird Location"
+   page template. Renders:
+     - hero      : post.title + ACF eyebrow/images + market-aware CTAs
+     - body      : post_content prose (Nest-writable), FAQ split out below
+     - venue     : ACF NAP + map card (page_type=venue) OR each child venue
+                   card (page_type=city_hub)
+     - tiles     : market category tiles (auto, no per-page data)
+     - FAQ       : parsed from an <h2>FAQs</h2> block in the body → accordion
+                   + FAQPage JSON-LD
+   The 8 original UAE location pages keep their static page-{slug}.twig.
+   ──────────────────────────────────────────────────────────────────────── #}
+
+{% block content %}
+{% include "partials/_location-styles.twig" %}
+
+{% set market     = current_market.slug|default('ae') %}
+{% set order_url  = fields.order_link.url ?? function('bonbird_get_tab_url', 'order') %}
+{% set menu_url   = function('bonbird_get_tab_url', 'menu') %}
+{% set faq        = function('bonbird_split_faq', post.content) %}
+{% set lead       = function('bonbird_split_lead', faq.body) %}
+{% set show_tiles = fields.show_tiles ?? true %}
+
+<div class="bb-loc">
+
+  {# HERO — the intro/lead prose (everything before the first <h2>) sits under
+     the H1 and above the CTAs, matching the original static pages (/ae/dubai/);
+     the rest of the prose renders in the section below. #}
+  <section class="bb-loc-hero"><div class="container">
+    {% if fields.eyebrow %}<h3 class="bb-eyebrow">{{ fields.eyebrow }}</h3>{% endif %}
+    <h1>{{ post.title }}</h1>
+    {% if lead.lead %}{{ lead.lead|raw }}{% endif %}
+    <div class="bb-hero-actions">
+      {% if order_url %}<a class="c-btn white" href="{{ order_url }}">Order Now</a>{% endif %}
+      {% if menu_url %}<a class="c-btn white" href="{{ menu_url }}">View Menu</a>{% endif %}
+    </div>
+    {% if fields.hero_images %}
+      <div class="bb-hero-imgs">
+        {% for img in fields.hero_images %}
+          <img src="{{ img.url }}" alt="{{ img.alt }}"{% if img.width %} width="{{ img.width }}" height="{{ img.height }}"{% endif %} loading="lazy" decoding="async">
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div></section>
+
+  {# BODY — the rest of the prose (from the first <h2> onward; FAQ removed) #}
+  {% if lead.rest|trim %}
+  <section class="bb-section"><div class="container">
+    <div class="bb-prose">{{ lead.rest|raw }}</div>
+  </div></section>
+  {% endif %}
+
+  {# VENUE CARD(S) #}
+  {% if fields.page_type == 'city_hub' %}
+    {% for child in post.children %}
+      {% set v = function('bonbird_venue_data', child.id) %}
+      {% if v.address or v.map_iframe %}
+        <section class="bb-section"><div class="container">
+          {% include "partials/_venue-card.twig" with { v: v, link_venue: true } %}
+        </div></section>
+      {% endif %}
+    {% endfor %}
+  {% else %}
+    {% set v = function('bonbird_venue_data', post.id) %}
+    {% if v.address or v.map_iframe or v.phone %}
+      <section class="bb-section"><div class="container">
+        {% include "partials/_venue-card.twig" with { v: v } %}
+      </div></section>
+    {% endif %}
+    {# Restaurant JSON-LD (venue pages only; helper self-guards page_type=venue) #}
+    {{ function('bonbird_venue_schema', post.id, market)|raw }}
+  {% endif %}
+
+  {# CATEGORY TILES #}
+  {% if show_tiles %}
+    {% set tiles = function('bonbird_tiles_for', market) %}
+    {% if tiles %}
+    <section class="bb-section"><div class="container">
+      <div class="bb-tiles">
+        {% for t in tiles %}
+          <a class="bb-tile" href="{{ t.href }}"><figure><img src="{{ t.image }}" alt="{{ t.caption }}" loading="lazy"><figcaption>{{ t.caption }}</figcaption></figure></a>
+        {% endfor %}
+      </div>
+    </div></section>
+    {% endif %}
+  {% endif %}
+
+  {# FAQ #}
+  {% if faq.accordion %}
+    {{ faq.accordion|raw }}
+    {{ faq.jsonld|raw }}
+  {% endif %}
+
+</div>
+{% endblock %}

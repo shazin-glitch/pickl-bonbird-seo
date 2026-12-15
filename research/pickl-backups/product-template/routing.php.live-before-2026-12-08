@@ -1,0 +1,284 @@
+<?php
+
+/**
+ * pickl-core / routing.php
+ * The single ordered list of custom rewrite rules, the country-routing
+ * redirects and the canonical-redirect policy.
+ * Loaded by mu-plugins/pickl-core.php.
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+/*
+ * ============================================================
+ * HOW ROUTING WORKS (read this before adding a rule)
+ * ============================================================
+ *
+ * Every custom rewrite rule goes through pickl_register_routes() below and
+ * is added in one pass, sorted by its 'order' number. This file owns the
+ * site-wide rules; each feature file adds its own through the
+ * `pickl_routes` filter, so a feature keeps its rule next to its code
+ * while the order stays in one place:
+ *
+ *   10  jobs: /job/..., /jobs/...                 (this file)
+ *   20  city hub: /<iso>/<city>/                  (cities.php)
+ *   30  shared pages: /<iso>/<page>/              (this file)
+ *   40  country root: /<iso>/                     (this file)
+ *   50  venue: /<iso>/<city>/<venue>/             (locations.php)
+ *   60  Journal post: /<iso>/journal/<slug>/      (journal.php)
+ *
+ * WordPress APPENDS each 'top' rule, so the rule added FIRST is checked
+ * FIRST (confirmed against the real rewrite_rules option on pickl1dev,
+ * 29 Oct 2026). Lower order = checked earlier.
+ *
+ * The rules are added on init priority 100 because they build their
+ * patterns from the `country` and `city` terms, and both taxonomies are
+ * registered on init priority 99.
+ *
+ * After changing anything here: Settings -> Permalinks -> Save, to flush.
+ */
+
+// ------------------------------------------------------------
+// 1. Query vars
+// ------------------------------------------------------------
+// 'country'     - set by the country-page and country-root rules. It is
+//                 also the `country` taxonomy's own query var.
+// 'hub_country' - set by the city-hub and venue rules. A separate name is
+//                 needed because reusing 'country' together with 'city'
+//                 made WordPress resolve /ae/dubai/ as a Countries archive
+//                 (found on dev, 15 Oct).
+// 'journal_country' - set by the Journal post rule, for the same reason.
+add_filter('query_vars', function ($vars) {
+    $vars[] = 'country';
+    $vars[] = 'hub_country';
+    $vars[] = 'journal_country';
+    return $vars;
+});
+
+// ------------------------------------------------------------
+// 2. Shared helpers
+// ------------------------------------------------------------
+
+// The `country` taxonomy slugs the site operates in (ae, sa, qa, ...).
+function pickl_get_valid_country_slugs()
+{
+    $slugs = get_terms(array(
+        'taxonomy'   => 'country',
+        'hide_empty' => false,
+        'fields'     => 'slugs',
+    ));
+    return is_wp_error($slugs) ? array() : $slugs;
+}
+
+// The `city` taxonomy slugs (dubai, riyadh, ...).
+function pickl_get_valid_city_slugs()
+{
+    $slugs = get_terms(array(
+        'taxonomy'   => 'city',
+        'hide_empty' => false,
+        'fields'     => 'slugs',
+    ));
+    return is_wp_error($slugs) ? array() : $slugs;
+}
+
+// Shared pages that exist once and are served under every country prefix
+// (/ae/menu/, /sa/menu/, ...). Single source of truth: used by the rewrite
+// rule below AND by the hreflang output in the theme's functions.php.
+function pickl_reserved_pagenames()
+{
+    return array(
+        'contact-us',
+        'menu',
+        'locations',
+        'careers',
+        'franchise',
+        'about',
+        'journal',
+        'events',
+        'faqs',
+        'privacy-policy',
+        'refund_returns',
+        'terms-of-use',
+        'games',
+        'order',
+    );
+}
+
+// Turns a list of slugs into a regex alternation: (ae|sa|qa).
+function pickl_route_alternation(array $slugs)
+{
+    return '(' . implode('|', array_map('preg_quote', $slugs)) . ')';
+}
+
+// ------------------------------------------------------------
+// 3. All rewrite rules, in match order
+// ------------------------------------------------------------
+function pickl_register_routes()
+{
+    $countries = pickl_get_valid_country_slugs();
+    $cities    = pickl_get_valid_city_slugs();
+    $iso       = $countries ? pickl_route_alternation($countries) : '';
+    $city      = $cities ? pickl_route_alternation($cities) : '';
+
+    // --- Jobs (Job Postings plugin, post type `jobs`) ---
+    // Public base is /job/; /jobs/ kept as an alias. Numeric = post ID.
+    $routes = array(
+        array('order' => 10, 'regex' => '^job/([0-9]+)/?$',  'query' => 'index.php?post_type=jobs&p=$matches[1]'),
+        array('order' => 10, 'regex' => '^job/([^/]+)/?$',   'query' => 'index.php?post_type=jobs&name=$matches[1]'),
+        array('order' => 10, 'regex' => '^jobs/([0-9]+)/?$', 'query' => 'index.php?post_type=jobs&p=$matches[1]'),
+        array('order' => 10, 'regex' => '^jobs/([^/]+)/?$',  'query' => 'index.php?post_type=jobs&name=$matches[1]'),
+    );
+
+    if ($iso) {
+        // --- /<iso>/<page>/ -> shared page, with country context ---
+        $routes[] = array(
+            'order' => 30,
+            'regex' => '^' . $iso . '/' . pickl_route_alternation(pickl_reserved_pagenames()) . '/?$',
+            'query' => 'index.php?pagename=$matches[2]&country=$matches[1]',
+        );
+
+        // --- /<iso>/ -> front page, with country context ---
+        $front_page_id = (int) get_option('page_on_front');
+        if ($front_page_id && 'page' === get_option('show_on_front')) {
+            $routes[] = array(
+                'order' => 40,
+                'regex' => '^' . $iso . '/?$',
+                'query' => 'index.php?page_id=' . $front_page_id . '&country=$matches[1]',
+            );
+        }
+
+        // Feature rules (city hub, venue, Journal...) - see the table at the top.
+        $routes = apply_filters('pickl_routes', $routes, $iso, $city);
+    }
+
+    // Stable sort by order: rules with the same order keep the order they were added in.
+    $i = 0;
+    foreach ($routes as &$route) {
+        $route['seq'] = $i++;
+    }
+    unset($route);
+    usort($routes, function ($a, $b) {
+        return ($a['order'] <=> $b['order']) ?: ($a['seq'] <=> $b['seq']);
+    });
+
+    foreach ($routes as $route) {
+        add_rewrite_rule($route['regex'], $route['query'], 'top');
+    }
+}
+add_action('init', 'pickl_register_routes', 100);
+
+// ------------------------------------------------------------
+// 4. Canonical redirect policy
+// ------------------------------------------------------------
+// WordPress's own canonical redirect is ON for the site (it fixes renamed
+// slugs, ?p=123 links, missing trailing slashes, etc.), but it is skipped
+// for every request that came in through a country, city or venue route.
+// Those URLs aren't what WordPress thinks a page's permalink is (it would
+// send /ae/careers/ back to /careers/), and each of them already has its
+// own validation and redirects:
+//   - shared pages + country root: the router rules above
+//   - city hubs: taxonomy-city.php
+//   - venues: single-location.php + item 18 in locations.php
+//   - Journal posts: journal.php
+// The query vars are read from $wp (what the URL actually matched), not
+// get_query_var(), because section 6 below fills in 'country' = 'ae' on
+// every request.
+add_filter('redirect_canonical', function ($redirect_url, $requested_url) {
+    global $wp;
+    $matched = (isset($wp) && is_array($wp->query_vars)) ? $wp->query_vars : array();
+
+    if (!empty($matched['country']) || !empty($matched['hub_country']) || !empty($matched['city']) || !empty($matched['journal_country'])) {
+        return false;
+    }
+    if (is_singular('location') || is_singular('post')) {
+        return false; // locations.php and journal.php redirect these themselves
+    }
+    return $redirect_url;
+}, 10, 2);
+
+// Don't let WordPress guess a "closest match" for a 404 and redirect
+// there - old URLs are redirected deliberately (item 19 in
+// locations.php, the safety net below), never by guesswork.
+add_filter('do_redirect_guess_404_permalink', '__return_false');
+
+// ------------------------------------------------------------
+// 5. Visitor country detection (Cloudflare)
+// ------------------------------------------------------------
+// Best-effort detection of the visitor's country from a header Cloudflare
+// stamps on the request once proxying + IP Geolocation are on.
+function pickl_detect_visitor_country()
+{
+    $candidate = '';
+    if (!empty($_SERVER['HTTP_CF_IPCOUNTRY'])) {
+        $candidate = $_SERVER['HTTP_CF_IPCOUNTRY'];
+    } elseif (!empty($_SERVER['HTTP_X_COUNTRY_CODE'])) {
+        $candidate = $_SERVER['HTTP_X_COUNTRY_CODE'];
+    }
+    $candidate = strtolower(trim($candidate));
+    if ($candidate === '' || $candidate === 'xx') {
+        return ''; // 'XX' is Cloudflare's own "couldn't determine" value
+    }
+    return $candidate;
+}
+
+// ------------------------------------------------------------
+// 6. Default country: 'ae' when the URL has no country prefix
+// ------------------------------------------------------------
+add_action('wp', function () {
+    if (!get_query_var('country')) {
+        set_query_var('country', 'ae');
+    }
+});
+
+// ------------------------------------------------------------
+// 7. Unknown URLs under a real country slug.
+//    Changed 12 Nov 2026 (handover, task 8): they used to 302 to that
+//    country's homepage (/om/old-page/ -> /om/), which Google treats as a
+//    soft 404. Now they stay a real 404 ("not found"), except
+//    /<iso>/contact/, an old alias that 301s to /<iso>/contact-us/.
+//    Priority 5: still runs after item 19 in locations.php (priority 4)
+//    and the Journal guard in journal.php (priority 3), which first try
+//    to match an old venue or post URL precisely.
+// ------------------------------------------------------------
+add_action('template_redirect', function () {
+    if (!is_404()) {
+        return;
+    }
+
+    $request_path = trim((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/');
+    $segments     = explode('/', $request_path);
+    $country      = $segments[0] ?? '';
+
+    if (!in_array($country, pickl_get_valid_country_slugs(), true)) {
+        return;
+    }
+
+    if (count($segments) === 2 && $segments[1] === 'contact') {
+        wp_safe_redirect(home_url('/' . $country . '/contact-us/'), 301);
+        exit;
+    }
+
+    // Anything else: leave WordPress's 404 in place.
+}, 5);
+
+// ------------------------------------------------------------
+// 8. Bare root (site.com/) -> /<visitor's country>/, falling back to 'ae'.
+//    Deliberately a 302 + nocache_headers(): the target differs per
+//    visitor, so it must never be cached (decided 29 Oct: keep country
+//    detection rather than a permanent 301 to /ae/).
+// ------------------------------------------------------------
+add_action('template_redirect', function () {
+    $request_path = untrailingslashit(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
+    if ($request_path === '' && is_front_page()) {
+        $target_country = 'ae';
+        $detected = pickl_detect_visitor_country();
+        if ($detected && in_array($detected, pickl_get_valid_country_slugs(), true)) {
+            $target_country = $detected;
+        }
+        nocache_headers();
+        wp_safe_redirect(home_url('/' . $target_country . '/'), 302);
+        exit;
+    }
+});

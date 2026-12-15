@@ -1,0 +1,71 @@
+{
+    "venues": {
+        "3646": "Time Out Dubai's Best Burger, 2022 and 2023. The Drive, Park St. East, New Cairo, open 11am to 2am: smashed cheeseburgers and chicken sandos.",
+        "3645": "Time Out Dubai's Best Burger, 2022 and 2023. El Bostan, Park St. West, Sheikh Zayed, open 11am to 2am: smashed cheeseburgers and chicken sandos.",
+        "3644": "Time Out Dubai's Best Burger, 2022 and 2023. The Strip Mall, Madinaty, open 11am to 2am: smashed burgers, chicken sandos and Little Pickl meals.",
+        "4417": "Time Out Dubai's Best Burger, 2022 and 2023. HydeOut, Hyde Park, New Cairo, noon to midnight: smashed cheeseburgers, chicken sandos and sundaes.",
+        "7115": "Time Out Dubai's Best Burger, 2022 and 2023. Coming soon-ish to Mall of Egypt, 6th of October City: smashed burgers and chicken sandos.",
+        "7086": "Time Out Dubai's Best Burger, 2022 and 2023. North Square Mall, New Alamein, 12pm to 2am in the Sahel season: smashed burgers and sandos.",
+        "7089": "Time Out Dubai's Best Burger, 2022 and 2023. North Lanes, Sahel, 12pm to 2am in season: smashed cheeseburgers, hot dogs and chicken sandos.",
+        "7093": "Time Out Dubai's Best Burger, 2022 and 2023. Playa Seashell, North Coast, 12pm to 2am in season: burgers, tenders and Little Pickl meals.",
+        "7059": "Time Out Dubai's Best Burger, 2022 and 2023. At Hacienda Red, Sahel, in season: burgers, sandos and boxes of tenders for the whole house."
+    },
+    "cairo": {
+        "rank_math_description": "Time Out Dubai's Best Burger, 2022 and 2023. Four Pickls across Cairo, from New Cairo to Sheikh Zayed, most open till 2am. Find yours.",
+        "city_intro": "Zayed to New Cairo can eat a whole evening in traffic. Bad trade for the best burger in Cairo. So Pickl set up on both sides of the city: three Pickls on the New Cairo side, one out west in Sheikh Zayed, and most of them run till 2am.",
+        "city_sections": [
+            {
+                "field_pickl_city_section_heading": "Born in Dubai. In Cairo since 2024.",
+                "field_pickl_city_section_body": "<p>Pickl reached Egypt in summer 2024, on the North Coast first. Park St. West brought it to Cairo later that year. The recipe made the trip untouched: the same burger Time Out Dubai named Best Burger in Dubai in 2022 and 2023.<\/p>\n<h3>Fresh. Fast. Food.<\/h3>\n<p>Grain-fed beef, smashed on a hot grill. Chicken breast, hand-breaded, into the fryer only once you've ordered. Sauces, spice blends and pickles, all made fresh daily. Simple. Not Basic.<\/p>",
+                "field_pickl_city_section_image": "3652",
+                "field_pickl_city_section_items": false
+            },
+            {
+                "field_pickl_city_section_heading": "First Pickl? Start with The Original cheeseburger.",
+                "field_pickl_city_section_body": "<p>Or Build Your Own, single or double. And for a change of pace, The Legendary Patty Melt. <a href=\"\/eg\/menu\/\">Full Egypt menu<\/a><\/p>",
+                "field_pickl_city_section_image": "0",
+                "field_pickl_city_section_items": [
+                    {
+                        "field_pickl_city_item_title": "The Original",
+                        "field_pickl_city_item_body": "Two chuck patties, cheese, dill pickles, white onion, mustard, ketchup, potato bun. Then The Jeff, for the day you want a kick.",
+                        "field_pickl_city_item_image": "2848"
+                    },
+                    {
+                        "field_pickl_city_item_title": "The Chicken Sando",
+                        "field_pickl_city_item_body": "Plain to the reaper in five steps. Medium-ish is the sweet spot. The reaper is dine-in only, with a signed waiver.",
+                        "field_pickl_city_item_image": "7525"
+                    }
+                ]
+            },
+            {
+                "field_pickl_city_section_heading": "Summer? Sahel.",
+                "field_pickl_city_section_body": "<p>Come summer, Pickl heads up the North Coast too: <a href=\"\/eg\/north-coast\/al-alamein\/\">Al Alamein<\/a> at North Square Mall, <a href=\"\/eg\/north-coast\/hacienda-red\/\">Hacienda Red<\/a>, <a href=\"\/eg\/north-coast\/playa-seashell\/\">Playa Seashell<\/a> and <a href=\"\/eg\/north-coast\/north-lanes\/\">North Lanes<\/a>. They rest off season. Cairo doesn't.<\/p>",
+                "field_pickl_city_section_image": "3375",
+                "field_pickl_city_section_items": false
+            }
+        ],
+        "city_faqs": [
+            {
+                "field_pickl_city_faq_q": "Does Pickl deliver in Cairo?",
+                "field_pickl_city_faq_a": "Yep, on Talabat, from Park St. East, Park St. West, Madinaty and Hyde Park."
+            },
+            {
+                "field_pickl_city_faq_q": "Does Pickl do kids' meals?",
+                "field_pickl_city_faq_a": "Little Pickl: a little cheeseburger, chicken sando, tenders or plant-based burger, with fries or carrot sticks and a drink."
+            },
+            {
+                "field_pickl_city_faq_q": "Can vegetarians eat at Pickl?",
+                "field_pickl_city_faq_a": "Yep. There's a plant-based range: The Original, The New Yorker, The Jeff, The Buffalo and Build Your Own can all swap the beef for a plant-based patty."
+            },
+            {
+                "field_pickl_city_faq_q": "What's on The BBQ Burger?",
+                "field_pickl_city_faq_a": "Double chuck patty, cheese, fried onions, BBQ sauce and ranch on a potato bun."
+            }
+        ]
+    },
+    "journal": {
+        "content": "<div dir=\"rtl\" lang=\"ar\">\n<p>لو بتدوّر على مطاعم التجمع الخامس تستاهل المشوار، بيكل وصل. البرجر اللي اختارته تايم آوت دبي أفضل برجر في دبي سنة 2022 و2023 بقى عندك في القاهرة الجديدة.<\/p>\n<h2>من دبي للتجمع الخامس.<\/h2>\n<p>بيكل بدأ في دبي سنة 2019، ووصل مصر صيف 2024 في الساحل الشمالي. بعدها بشهور فتح <a href=\"\/eg\/sheikh-zayed-giza\/park-street-west\/\">بارك ستريت ويست<\/a> في الشيخ زايد، أول بيكل في القاهرة. ودلوقتي في التجمع الخامس فرعين.<\/p>\n<h2>بيكل بارك ستريت إيست.<\/h2>\n<p><a href=\"\/eg\/greater-cairo\/park-st-east\/\">بيكل بارك ستريت إيست<\/a> جوه ذا درايف، مفتوح من 11 الصبح لحد 2 بالليل كل يوم. غدا شغل، عشا مع العيلة، أو برجر الساعة واحدة بالليل.<\/p>\n<h2>بيكل هايد بارك.<\/h2>\n<p><a href=\"\/eg\/new-cairo\/hyde-park\/\">بيكل هايد بارك<\/a> في هايد آوت، منطقة الأكل المفتوحة في هايد بارك. مفتوح من 12 الضهر لحد 12 بالليل.<\/p>\n<h2>تطلب إيه؟<\/h2>\n<p>ابدأ بـ The Original: طبقتين لحم بقري سماش على الجريل، جبنة، مخلل شبت، بصل أبيض، مستردة وكاتشب في عيش البطاطس. عايز حاجة فيها نار؟ The Jeff. بتحب الفراخ؟ The Chicken Sando بخمس درجات حرارة، من السادة لحد الريبر (الريبر للأكل في المطعم بس، وبعد توقيع إقرار).<\/p>\n<p>وفيه برجر نباتي، ووجبات Little Pickl للأطفال، وشيكس فانيليا وفراولة وشوكولاتة. <a href=\"\/eg\/menu\/\">المنيو كامل هنا<\/a>.<\/p>\n<h2>قريب منك برضه.<\/h2>\n<p><a href=\"\/eg\/madinaty-greater-cairo\/madinaty\/\">بيكل مدينتي<\/a> في ذا ستريب مول، مفتوح لحد 2 بالليل. وكل فروع القاهرة على صفحة <a href=\"\/eg\/cairo\/\">بيكل القاهرة<\/a>. والتوصيل متاح على طلبات.<\/p>\n<\/div>",
+        "excerpt": "",
+        "rm_desc": "بيكل، أفضل برجر في دبي حسب تايم آوت دبي 2022 و2023، في التجمع الخامس: بارك ستريت إيست وهايد بارك. سماش برجر، ساندوتشات فراخ، وتوصيل على طلبات."
+    }
+}

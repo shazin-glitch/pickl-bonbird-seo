@@ -1,0 +1,5 @@
+BACKUP catalogue: [{"key":"talabat","name":"Talabat","logo":7622},{"key":"deliveroo","name":"Deliveroo","logo":7623},{"key":"careem","name":"Careem","logo":7619},{"key":"noon-food","name":"Noon","logo":7659},{"key":"keeta","name":"Keeta","logo":7625},{"key":"snoonu","name":"Snoonu","logo":7660},{"key":"hungerstation","name":"HungerStation","logo":7661}]
+BACKUP sa: [{"partner":"hungerstation","url":"https:\/\/hungerstation.com\/sa-en\/restaurant\/riyadh\/king-fahd-neighborhood\/160553"}]
+logo id: 7662 https://eatpickl.com/wp-content/uploads/2026/12/jahez-black.svg
+AFTER catalogue: talabat=7622 deliveroo=7623 careem=7619 noon-food=7659 keeta=7625 snoonu=7660 hungerstation=7661 jahez=7662
+AFTER sa: [{"partner":"hungerstation","url":"https:\/\/hungerstation.com\/sa-en\/restaurant\/riyadh\/king-fahd-neighborhood\/160553"},{"partner":"jahez","url":"https:\/\/jahez.go.link\/joPp1"}]

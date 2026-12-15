@@ -1,0 +1,77 @@
+/* Arabic pages only (/{market}/ar/...). Enqueued by inc/_i18n.php when the
+   current language is 'ar'; never loads on English pages.
+
+   Fonts: the Latin brand faces stay first in each stack so English words
+   (menu names, All Bird. No Bull.) keep the brand look; Arabic letters fall
+   through to the Arabic faces. Brand guideline titles are Akhand Arabic
+   (licensed, not installed yet); El Messiri stands in until the font file
+   is added. Body = Noto Sans Arabic, per the guidelines. */
+
+html[dir="rtl"] body,
+html[dir="rtl"] .f-body,
+html[dir="rtl"] .f-body-xs,
+html[dir="rtl"] .f-body-xxs,
+html[dir="rtl"] .f-detail,
+html[dir="rtl"] .wysiwyg,
+html[dir="rtl"] input,
+html[dir="rtl"] button {
+    font-family: "Neue Haas Display", "Noto Sans Arabic", sans-serif;
+}
+
+html[dir="rtl"] .f-display,
+html[dir="rtl"] .f-display-sm,
+html[dir="rtl"] .f-display-xl,
+html[dir="rtl"] .f-display-xxl,
+html[dir="rtl"] .f-header,
+html[dir="rtl"] h1,
+html[dir="rtl"] h2,
+html[dir="rtl"] h3 {
+    font-family: Beni, "El Messiri", sans-serif;
+}
+
+/* Arabic script is taller than Beni's caps: give display lines room. */
+html[dir="rtl"] .f-display,
+html[dir="rtl"] .f-display-sm,
+html[dir="rtl"] .f-display-xl,
+html[dir="rtl"] .f-display-xxl {
+    line-height: 1.35;
+}
+
+/* Tailwind space-x-* puts the gap on the wrong side in RTL; flip it. */
+html[dir="rtl"] [class*="space-x-"] > :not([hidden]) ~ :not([hidden]) {
+    --tw-space-x-reverse: 1;
+}
+
+/* Image-led layouts keep the English arrangement exactly (Shazin: design
+   must match English); only the text runs right to left. */
+html[dir="rtl"] .c-home-hero .c-home-hero__grid-container {
+    direction: ltr;
+}
+html[dir="rtl"] .c-home-hero .c-home-hero__grid-container .c-home-hero__title {
+    direction: rtl;
+    text-align: left;
+}
+
+/* .breakout goes full width with left:50% + a negative margin-left, which only
+   works left to right. Same result for RTL pages. */
+html[dir="rtl"] .breakout {
+    left: auto;
+    right: 50%;
+    margin-left: 0;
+    margin-right: calc((100vw - var(--scrollbar-visible-width, 0px)) / -2);
+}
+
+/* Arabic sets wider than the condensed Beni caps: on phones keep the two
+   slogan lines clear of the photo beside them. */
+@media (max-width: 765px) {
+    html[dir="rtl"] .c-home-hero .c-home-hero__grid-container .c-home-hero__title {
+        font-size: 1.8rem;
+    }
+}
+
+/* "STAY IN THE LOOP" fits one line in Beni; the Arabic needs a little more
+   room than the English max-width to stay on one line too. */
+html[dir="rtl"] .c-home-sign-up h2 {
+    max-width: 420px;
+    white-space: nowrap;
+}

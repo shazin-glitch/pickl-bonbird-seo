@@ -1,0 +1,425 @@
+{
+ "exportFormatVersion": 2,
+ "exportTime": "2026-11-20 12:00:00",
+ "containerVersion": {
+  "path": "accounts/4701217963/containers/11060571/versions/0",
+  "accountId": "4701217963",
+  "containerId": "11060571",
+  "containerVersionId": "0",
+  "container": {
+   "path": "accounts/4701217963/containers/11060571",
+   "accountId": "4701217963",
+   "containerId": "11060571",
+   "name": "PICKL Website",
+   "publicId": "GTM-M2HGHK3",
+   "usageContext": [
+    "WEB"
+   ]
+  },
+  "tag": [
+   {
+    "accountId": "4701217963",
+    "containerId": "11060571",
+    "tagId": "9201",
+    "name": "GA4 - order_platform_click",
+    "type": "gaawe",
+    "parameter": [
+     {
+      "type": "BOOLEAN",
+      "key": "sendEcommerceData",
+      "value": "false"
+     },
+     {
+      "type": "TEMPLATE",
+      "key": "eventName",
+      "value": "order_platform_click"
+     },
+     {
+      "type": "TEMPLATE",
+      "key": "measurementIdOverride",
+      "value": "G-EPKWJ32L8F"
+     },
+     {
+      "type": "LIST",
+      "key": "eventSettingsTable",
+      "list": [
+       {
+        "type": "MAP",
+        "map": [
+         {
+          "type": "TEMPLATE",
+          "key": "parameter",
+          "value": "platform"
+         },
+         {
+          "type": "TEMPLATE",
+          "key": "parameterValue",
+          "value": "{{Order - Platform}}"
+         }
+        ]
+       },
+       {
+        "type": "MAP",
+        "map": [
+         {
+          "type": "TEMPLATE",
+          "key": "parameter",
+          "value": "market"
+         },
+         {
+          "type": "TEMPLATE",
+          "key": "parameterValue",
+          "value": "{{Order - Market}}"
+         }
+        ]
+       },
+       {
+        "type": "MAP",
+        "map": [
+         {
+          "type": "TEMPLATE",
+          "key": "parameter",
+          "value": "venue"
+         },
+         {
+          "type": "TEMPLATE",
+          "key": "parameterValue",
+          "value": "{{Order - Venue}}"
+         }
+        ]
+       },
+       {
+        "type": "MAP",
+        "map": [
+         {
+          "type": "TEMPLATE",
+          "key": "parameter",
+          "value": "click_page"
+         },
+         {
+          "type": "TEMPLATE",
+          "key": "parameterValue",
+          "value": "{{Page Path}}"
+         }
+        ]
+       },
+       {
+        "type": "MAP",
+        "map": [
+         {
+          "type": "TEMPLATE",
+          "key": "parameter",
+          "value": "click_location"
+         },
+         {
+          "type": "TEMPLATE",
+          "key": "parameterValue",
+          "value": "{{Order - Click location}}"
+         }
+        ]
+       },
+       {
+        "type": "MAP",
+        "map": [
+         {
+          "type": "TEMPLATE",
+          "key": "parameter",
+          "value": "link_url"
+         },
+         {
+          "type": "TEMPLATE",
+          "key": "parameterValue",
+          "value": "{{Click URL}}"
+         }
+        ]
+       },
+       {
+        "type": "MAP",
+        "map": [
+         {
+          "type": "TEMPLATE",
+          "key": "parameter",
+          "value": "link_text"
+         },
+         {
+          "type": "TEMPLATE",
+          "key": "parameterValue",
+          "value": "{{Click Text}}"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "firingTriggerId": [
+     "9301",
+     "9302"
+    ],
+    "tagFiringOption": "ONCE_PER_EVENT"
+   }
+  ],
+  "trigger": [
+   {
+    "accountId": "4701217963",
+    "containerId": "11060571",
+    "triggerId": "9301",
+    "name": "Click - Order link to delivery app",
+    "type": "LINK_CLICK",
+    "filter": [
+     {
+      "type": "MATCH_REGEX",
+      "parameter": [
+       {
+        "type": "TEMPLATE",
+        "key": "arg0",
+        "value": "{{Click URL}}"
+       },
+       {
+        "type": "TEMPLATE",
+        "key": "arg1",
+        "value": "^https?://"
+       }
+      ]
+     },
+     {
+      "type": "CONTAINS",
+      "parameter": [
+       {
+        "type": "TEMPLATE",
+        "key": "arg0",
+        "value": "{{Click URL}}"
+       },
+       {
+        "type": "TEMPLATE",
+        "key": "arg1",
+        "value": "eatpickl.com"
+       },
+       {
+        "type": "BOOLEAN",
+        "key": "negate",
+        "value": "true"
+       }
+      ]
+     },
+     {
+      "type": "MATCH_REGEX",
+      "parameter": [
+       {
+        "type": "TEMPLATE",
+        "key": "arg0",
+        "value": "{{Click URL}}"
+       },
+       {
+        "type": "TEMPLATE",
+        "key": "arg1",
+        "value": "talabat|deliveroo|noon\\.com|careem|keeta|hungerstation|jahez|snoonu|toyou|mrsool|thechefz|instashop|smiles"
+       },
+       {
+        "type": "BOOLEAN",
+        "key": "ignore_case",
+        "value": "true"
+       }
+      ]
+     }
+    ],
+    "waitForTags": {
+     "type": "BOOLEAN",
+     "value": "false"
+    },
+    "checkValidation": {
+     "type": "BOOLEAN",
+     "value": "false"
+    },
+    "waitForTagsTimeout": {
+     "type": "TEMPLATE",
+     "value": "2000"
+    }
+   },
+   {
+    "accountId": "4701217963",
+    "containerId": "11060571",
+    "triggerId": "9302",
+    "name": "Click - Order button (any outbound 'Order' link)",
+    "type": "LINK_CLICK",
+    "filter": [
+     {
+      "type": "MATCH_REGEX",
+      "parameter": [
+       {
+        "type": "TEMPLATE",
+        "key": "arg0",
+        "value": "{{Click URL}}"
+       },
+       {
+        "type": "TEMPLATE",
+        "key": "arg1",
+        "value": "^https?://"
+       }
+      ]
+     },
+     {
+      "type": "CONTAINS",
+      "parameter": [
+       {
+        "type": "TEMPLATE",
+        "key": "arg0",
+        "value": "{{Click URL}}"
+       },
+       {
+        "type": "TEMPLATE",
+        "key": "arg1",
+        "value": "eatpickl.com"
+       },
+       {
+        "type": "BOOLEAN",
+        "key": "negate",
+        "value": "true"
+       }
+      ]
+     },
+     {
+      "type": "MATCH_REGEX",
+      "parameter": [
+       {
+        "type": "TEMPLATE",
+        "key": "arg0",
+        "value": "{{Click Text}}"
+       },
+       {
+        "type": "TEMPLATE",
+        "key": "arg1",
+        "value": "\\border\\b"
+       },
+       {
+        "type": "BOOLEAN",
+        "key": "ignore_case",
+        "value": "true"
+       }
+      ]
+     },
+     {
+      "type": "MATCH_REGEX",
+      "parameter": [
+       {
+        "type": "TEMPLATE",
+        "key": "arg0",
+        "value": "{{Click URL}}"
+       },
+       {
+        "type": "TEMPLATE",
+        "key": "arg1",
+        "value": "instagram|facebook|tiktok|linkedin|twitter|x\\.com|youtube|snapchat|google\\.[a-z.]+/maps|maps\\.app|goo\\.gl|apps\\.apple|play\\.google"
+       },
+       {
+        "type": "BOOLEAN",
+        "key": "negate",
+        "value": "true"
+       },
+       {
+        "type": "BOOLEAN",
+        "key": "ignore_case",
+        "value": "true"
+       }
+      ]
+     }
+    ],
+    "waitForTags": {
+     "type": "BOOLEAN",
+     "value": "false"
+    },
+    "checkValidation": {
+     "type": "BOOLEAN",
+     "value": "false"
+    },
+    "waitForTagsTimeout": {
+     "type": "TEMPLATE",
+     "value": "2000"
+    }
+   }
+  ],
+  "variable": [
+   {
+    "accountId": "4701217963",
+    "containerId": "11060571",
+    "variableId": "9401",
+    "name": "Order - Platform",
+    "type": "jsm",
+    "parameter": [
+     {
+      "type": "TEMPLATE",
+      "key": "javascript",
+      "value": "function () {\n  // Delivery app name from the link's domain: www.talabat.com -> Talabat, food.noon.com -> Noon, deliveroo.ae -> Deliveroo.\n  var url = {{Click URL}} || '';\n  var host = url.replace(/^https?:\\/\\//i, '').split('/')[0].split(':')[0].toLowerCase();\n  var parts = host.split('.');\n  while (parts.length > 1 && parts[parts.length - 1].length <= 3) parts.pop();\n  var name = parts[parts.length - 1] || '';\n  return name ? name.charAt(0).toUpperCase() + name.slice(1) : 'Other';\n}"
+     }
+    ]
+   },
+   {
+    "accountId": "4701217963",
+    "containerId": "11060571",
+    "variableId": "9402",
+    "name": "Order - Market",
+    "type": "jsm",
+    "parameter": [
+     {
+      "type": "TEMPLATE",
+      "key": "javascript",
+      "value": "function () {\n  // Market from the first URL segment: /ae/... -> AE, /sa/... -> SA. Pages without a market prefix -> Global.\n  var seg = ({{Page Path}} || '/').split('/')[1] || '';\n  return /^[a-z]{2}$/i.test(seg) ? seg.toUpperCase() : 'Global';\n}"
+     }
+    ]
+   },
+   {
+    "accountId": "4701217963",
+    "containerId": "11060571",
+    "variableId": "9403",
+    "name": "Order - Venue",
+    "type": "jsm",
+    "parameter": [
+     {
+      "type": "TEMPLATE",
+      "key": "javascript",
+      "value": "function () {\n  // Venue slug on venue pages (WordPress body class single-location): /ae/dubai/city-walk/ -> city-walk. Other pages -> (not venue).\n  if (!document.body || !document.body.classList.contains('single-location')) return '(not venue)';\n  var segs = ({{Page Path}} || '').split('/').filter(Boolean);\n  return segs.length ? segs[segs.length - 1] : '(not venue)';\n}"
+     }
+    ]
+   },
+   {
+    "accountId": "4701217963",
+    "containerId": "11060571",
+    "variableId": "9404",
+    "name": "Order - Click location",
+    "type": "jsm",
+    "parameter": [
+     {
+      "type": "TEMPLATE",
+      "key": "javascript",
+      "value": "function () {\n  // Where the clicked button sits: the site header, or the page body.\n  var el = {{Click Element}};\n  if (!el || !el.closest) return 'page';\n  return el.closest('header, .header, nav') ? 'header' : 'page';\n}"
+     }
+    ]
+   }
+  ],
+  "builtInVariable": [
+   {
+    "accountId": "4701217963",
+    "containerId": "11060571",
+    "type": "CLICK_URL",
+    "name": "Click URL"
+   },
+   {
+    "accountId": "4701217963",
+    "containerId": "11060571",
+    "type": "CLICK_TEXT",
+    "name": "Click Text"
+   },
+   {
+    "accountId": "4701217963",
+    "containerId": "11060571",
+    "type": "CLICK_ELEMENT",
+    "name": "Click Element"
+   },
+   {
+    "accountId": "4701217963",
+    "containerId": "11060571",
+    "type": "PAGE_PATH",
+    "name": "Page Path"
+   }
+  ]
+ }
+}

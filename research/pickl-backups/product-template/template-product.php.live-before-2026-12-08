@@ -1,0 +1,320 @@
+<?php
+/**
+ * Template Name: Product landing
+ *
+ * SEO landing page for one product family (Hot Dogs, Cheese Burgers, Chicken
+ * Sando, Fries). Design D, chosen 23 Nov 2026: black and white editorial base,
+ * product cards with a pink (#D31668) border, split black/pink locations banner,
+ * "Explore" as a list, FAQs in two columns.
+ * Content comes from the "Product page" fields (pickl-core/product-page.php).
+ * Replaces the Elementor versions of these pages.
+ *
+ * Sections: hero, product groups, locations banner, story blocks, explore,
+ * FAQs. Empty sections are hidden; the small "01 ·" labels number themselves.
+ */
+
+get_header();
+
+while (have_posts()) :
+    the_post();
+
+    $page_id  = get_the_ID();
+    $f        = function ($name) use ($page_id) {
+        return function_exists('get_field') ? get_field($name, $page_id) : '';
+    };
+    $menu_url = function_exists('pickl_product_market_url') ? pickl_product_market_url('menu') : home_url('/menu/');
+    $locs_url = function_exists('pickl_product_market_url') ? pickl_product_market_url('locations') : home_url('/locations/');
+    $order_url = function_exists('pickl_product_market_url') ? pickl_product_market_url('order') : home_url('/order/');
+    // "View on menu" -> the group's category on the menu page
+    $menu_cat_url = function ($group) use ($menu_url) {
+        $cat = preg_replace('/\D/', '', (string) ($group['menu_category'] ?? ''));
+        return $cat !== '' ? $menu_url . '#ssm-category-' . $cat : $menu_url;
+    };
+
+    $eyebrow     = trim((string) $f('pp_hero_eyebrow'));
+    $h1          = trim((string) $f('pp_hero_title')) ?: get_the_title();
+    $hero_text   = $f('pp_hero_text');
+    $hero_strong = trim((string) $f('pp_hero_strong'));
+    $btn_label   = trim((string) $f('pp_hero_button_label')) ?: 'View menu';
+    $groups_raw  = (array) $f('pp_groups');
+    $btn_url     = trim((string) $f('pp_hero_button_url')) ?: $menu_cat_url($groups_raw ? reset($groups_raw) : array());
+    $hero_img    = (int) $f('pp_hero_image') ?: (int) get_post_thumbnail_id($page_id);
+    $groups      = (array) $f('pp_groups');
+    $blocks      = (array) $f('pp_blocks');
+    $where_h     = trim((string) $f('pp_where_heading')) ?: 'Find your nearest Pickl';
+    $where_text  = $f('pp_where_text');
+    $faqs        = array_filter((array) $f('pp_faqs'), function ($faq) {
+        return !empty($faq['question']) && !empty($faq['answer']);
+    });
+    $explore     = function_exists('pickl_product_other_pages') ? pickl_product_other_pages() : array();
+
+    // H1 size follows its longest word, so long titles ("Cheeseburgers")
+    // scale down instead of breaking mid-word.
+    $h1_chars = 0;
+    foreach (preg_split('/\s+/u', $h1) as $word) {
+        $h1_chars = max($h1_chars, function_exists('mb_strlen') ? mb_strlen($word) : strlen($word));
+    }
+    $h1_chars = max(6, $h1_chars);
+
+    // "01 · The builds", "02 · Where"... numbered in the order they appear.
+    $n     = 0;
+    $label = function ($text) use (&$n) {
+        $n++;
+        return '<p class="pp-eyebrow">' . sprintf('%02d', $n) . ($text !== '' ? ' · ' . esc_html($text) : '') . '</p>';
+    };
+    ?>
+
+<style>
+.pp { --pp-accent: #d31668; --pp-ink: #111; --pp-text: #444; --pp-line: #d9d9d9;
+      --pp-mono: "ibm-plex-mono", monospace; --pp-head: "acumin-pro-condensed", sans-serif;
+      background: #fff; color: var(--pp-text); font-family: "acumin-pro", sans-serif; }
+.pp-wrap { max-width: 1180px; margin: 0 auto; padding: 0 30px; }
+.pp-section { padding: 80px 0 0; }
+.pp-section--last { padding-bottom: 100px; }
+.pp-eyebrow { font-family: var(--pp-mono); font-size: 13px; letter-spacing: .3em; text-transform: uppercase; color: var(--pp-accent); margin: 0 0 14px; }
+.pp-h2 { font-family: var(--pp-head); font-weight: 800; font-size: 48px; line-height: .95; text-transform: uppercase; color: var(--pp-ink); margin: 0 0 14px; }
+.pp-rich { font-size: 16px; line-height: 1.7; }
+.pp-rich p { margin: 0 0 1em; }
+.pp-rich a { color: var(--pp-ink); text-decoration: underline; }
+.pp-rich a:hover { color: var(--pp-accent); }
+.pp-btn { display: inline-block; font-family: var(--pp-mono); font-size: 13px; letter-spacing: .08em; text-transform: uppercase;
+          text-decoration: none !important; transition: background .2s, color .2s, border-color .2s; }
+
+/* Grid children may shrink below their longest word (stops overflow on phones) */
+.pp-hero .pp-wrap > *, .pp-block > *, .pp-banner > *, .pp-faq-grid > * { min-width: 0; }
+
+/* Hero */
+.pp-hero { padding: 64px 0 72px; border-bottom: 1px solid var(--pp-ink); }
+.pp-hero .pp-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
+.pp-hero h1 { font-family: var(--pp-head); font-weight: 800; line-height: .9; text-transform: uppercase; color: var(--pp-ink); margin: 0 0 22px;
+              overflow-wrap: normal; word-break: keep-all; hyphens: none;
+              /* longest word fits the half-width column (~0.62em per letter) */
+              font-size: min(84px, calc(min(45vw, 560px) / (var(--pp-h1-chars, 8) * 0.62))); }
+.pp-hero .pp-rich { font-size: 17px; max-width: 520px; }
+.pp-hero-strong { font-weight: 700; margin: 0 0 22px; }
+.pp-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; margin-top: 8px; }
+.pp-hero-actions .pp-btn--solid { padding: 15px 38px; border: 1px solid var(--pp-ink); }
+.pp-hero-link { font-family: var(--pp-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--pp-ink) !important;
+                text-decoration: underline; text-underline-offset: 4px; }
+.pp-hero-link:hover { color: var(--pp-accent) !important; }
+.pp-btn--solid { background: var(--pp-ink); color: #fff !important; }
+.pp-btn--solid:hover { background: var(--pp-accent); border-color: var(--pp-accent); }
+.pp-btn--line { color: var(--pp-ink) !important; }
+.pp-btn--line:hover { background: var(--pp-ink); color: #fff !important; }
+.pp-hero-media img { width: 100%; height: 520px; object-fit: cover; display: block; border-radius: 6px; }
+
+/* Product cards */
+.pp-group-intro { max-width: 760px; margin-bottom: 32px; }
+.pp-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 26px; }
+/* flex, not grid, so a part-filled last row is centred */
+.pp-card { flex: 0 1 calc((100% - 52px) / 3); display: flex; flex-direction: column; border: 2px solid var(--pp-accent); border-radius: 14px; padding: 14px 14px 24px; text-align: center; background: #fff; }
+.pp-card img { width: 100%; height: 210px; object-fit: cover; border-radius: 8px; display: block; }
+.pp-card h3 { font-family: var(--pp-head); font-weight: 800; font-size: 26px; text-transform: uppercase; color: var(--pp-accent); margin: 20px 0 8px; }
+.pp-card p { font-size: 14px; line-height: 1.6; margin: 0 8px 20px; flex: 1; }
+.pp-card .pp-btn { align-self: center; background: var(--pp-accent); color: #fff; border-radius: 999px; padding: 12px 30px; font-size: 12px; }
+.pp-card .pp-btn:hover { background: var(--pp-ink); }
+
+/* Locations banner */
+.pp-banner { border-radius: 18px; overflow: hidden; }
+.pp-banner-text { background: var(--pp-ink); padding: 56px 44px; color: #e6e0d8; }
+.pp-banner-text .pp-btn { display: inline-block; margin-top: 26px; background: var(--pp-accent); color: #fff !important; border-radius: 999px; padding: 16px 42px; font-size: 13px; }
+.pp-banner-text .pp-btn:hover { background: #fff; color: var(--pp-ink) !important; }
+.pp-banner-text .pp-eyebrow { color: #fff; }
+.pp-banner-text h2 { font-family: var(--pp-head); font-weight: 800; font-size: 52px; line-height: .95; text-transform: uppercase; color: #fff; margin: 0 0 14px; }
+.pp-banner-text .pp-rich a { color: #fff; }
+.pp-banner-text .pp-rich p:last-child { margin-bottom: 0; }
+
+/* Story blocks */
+.pp-block { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
+.pp-block + .pp-block { margin-top: 60px; }
+.pp-block--left .pp-block-media { order: -1; }
+.pp-block-media img { width: 100%; height: auto; display: block; }
+/* Block without a photo: one centered column instead of an empty half */
+.pp-block--solo { grid-template-columns: 1fr; max-width: 760px; margin-left: auto; margin-right: auto; text-align: center; }
+
+/* Explore */
+.pp-explore { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1px; background: var(--pp-ink); border: 1px solid var(--pp-ink); }
+.pp-explore a { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 28px 24px;
+                font-family: var(--pp-head); font-weight: 800; font-size: 30px; text-transform: uppercase; color: var(--pp-ink); text-decoration: none; transition: background .2s, color .2s; }
+.pp-explore a:hover { background: var(--pp-ink); color: #fff; }
+.pp-explore .pp-explore-current { display: flex; justify-content: space-between; align-items: center; background: #f4f2ee; padding: 28px 24px;
+                font-family: var(--pp-head); font-weight: 800; font-size: 30px; text-transform: uppercase; color: var(--pp-accent); }
+.pp-explore-current small { font-family: var(--pp-mono); font-size: 11px; font-weight: 400; letter-spacing: .12em; color: #6b6b6b; }
+
+/* FAQs */
+.pp-faq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+.pp-faqs { border-top: 1px solid var(--pp-ink); }
+.pp-faqs details { border-bottom: 1px solid var(--pp-line); }
+.pp-faqs summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 20px 0; }
+.pp-faqs summary::-webkit-details-marker { display: none; }
+.pp-faqs summary h3 { font-family: "acumin-pro", sans-serif; font-weight: 700; font-size: 17px; color: var(--pp-ink); margin: 0; }
+.pp-faqs summary::after { content: "+"; font-family: var(--pp-mono); font-size: 20px; color: var(--pp-ink); flex: none; }
+.pp-faqs details[open] summary::after { content: "\2212"; }
+.pp-faqs .pp-rich { font-size: 15px; padding: 0 0 22px; }
+
+@media (max-width: 1023px) {
+    .pp-hero h1 { font-size: min(60px, calc((100vw - 60px) / (var(--pp-h1-chars, 8) * 0.62))); }
+    .pp-hero .pp-wrap { gap: 36px; }
+    .pp-hero-media img { height: 420px; }
+    .pp-card { flex-basis: calc((100% - 26px) / 2); }
+    .pp-banner-text h2 { font-size: 44px; }
+    .pp-block { gap: 36px; }
+}
+@media (max-width: 767px) {
+    .pp-wrap { padding: 0 20px; }
+    .pp-section { padding-top: 56px; }
+    .pp-hero { padding: 40px 0 50px; }
+    .pp-hero .pp-wrap, .pp-banner, .pp-block, .pp-faq-grid { grid-template-columns: minmax(0, 1fr); }
+    .pp-hero h1 { font-size: min(46px, calc((100vw - 40px) / (var(--pp-h1-chars, 8) * 0.62))); }
+    .pp-hero-actions { flex-wrap: nowrap; gap: 18px; }
+    .pp-hero-actions .pp-btn--solid { padding: 14px 28px; }
+    .pp-hero-media img { height: 300px; }
+    .pp-h2 { font-size: 38px; }
+    .pp-card { flex-basis: 100%; }
+    .pp-banner-text { padding: 40px 28px; }
+    .pp-banner-text h2 { font-size: 40px; }
+    .pp-block--left .pp-block-media, .pp-block-media { order: -1; }
+    .pp-explore { grid-template-columns: 1fr; }
+    .pp-explore a, .pp-explore .pp-explore-current { font-size: 26px; padding: 22px 20px; }
+    .pp-faq-grid { gap: 10px; }
+}
+</style>
+
+<article class="pp">
+
+    <header class="pp-hero">
+        <div class="pp-wrap">
+            <div>
+                <?php if ($eyebrow) : ?><p class="pp-eyebrow"><?php echo esc_html($eyebrow); ?></p><?php endif; ?>
+                <h1 style="--pp-h1-chars: <?php echo (int) $h1_chars; ?>"><?php echo esc_html($h1); ?></h1>
+                <?php if ($hero_text) : ?><div class="pp-rich"><?php echo wp_kses_post($hero_text); ?></div><?php endif; ?>
+                <?php if ($hero_strong) : ?><p class="pp-hero-strong"><?php echo esc_html($hero_strong); ?></p><?php endif; ?>
+                <div class="pp-hero-actions">
+                    <a class="pp-btn pp-btn--solid" href="<?php echo esc_url($order_url); ?>">Order &rarr;</a>
+                    <a class="pp-hero-link" href="<?php echo esc_url($btn_url); ?>"><?php echo esc_html($btn_label); ?></a>
+                </div>
+            </div>
+            <?php if ($hero_img) : ?>
+                <div class="pp-hero-media"><?php echo wp_get_attachment_image($hero_img, 'large', false, array(
+                    'loading' => 'eager', 'fetchpriority' => 'high', 'alt' => esc_attr($h1),
+                    'sizes' => '(max-width: 767px) 100vw, 560px')); ?></div>
+            <?php endif; ?>
+        </div>
+    </header>
+
+    <?php foreach ($groups as $group) :
+        $items = array_filter((array) ($group['items'] ?? array()), function ($item) { return !empty($item['name']); });
+        if (!$items && empty($group['heading'])) {
+            continue;
+        } ?>
+        <section class="pp-section">
+            <div class="pp-wrap">
+                <?php echo $label(trim((string) ($group['label'] ?? ''))); ?>
+                <?php if (!empty($group['heading'])) : ?><h2 class="pp-h2"><?php echo esc_html($group['heading']); ?></h2><?php endif; ?>
+                <?php if (!empty($group['intro'])) : ?><div class="pp-rich pp-group-intro"><?php echo wp_kses_post($group['intro']); ?></div><?php endif; ?>
+                <?php if ($items) : ?>
+                    <div class="pp-cards">
+                        <?php foreach ($items as $item) : ?>
+                            <div class="pp-card">
+                                <?php if (!empty($item['image'])) {
+                                    echo wp_get_attachment_image((int) $item['image'], 'medium_large', false, array(
+                                        'loading' => 'lazy', 'alt' => esc_attr($item['name']),
+                                        'sizes'   => '(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 360px',
+                                    ));
+                                } ?>
+                                <h3><?php echo esc_html($item['name']); ?></h3>
+                                <?php if (!empty($item['description'])) : ?><p><?php echo esc_html($item['description']); ?></p><?php endif; ?>
+                                <a class="pp-btn" href="<?php echo esc_url($menu_cat_url($group)); ?>">View on menu</a>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </section>
+    <?php endforeach; ?>
+
+    <section class="pp-section">
+        <div class="pp-wrap">
+            <div class="pp-banner">
+                <div class="pp-banner-text">
+                    <?php echo $label('Where'); ?>
+                    <h2><?php echo esc_html($where_h); ?></h2>
+                    <?php if ($where_text) : ?><div class="pp-rich"><?php echo wp_kses_post($where_text); ?></div><?php endif; ?>
+                    <a class="pp-btn" href="<?php echo esc_url($locs_url); ?>">See all locations</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <?php if ($blocks) : ?>
+        <section class="pp-section">
+            <div class="pp-wrap">
+                <?php foreach ($blocks as $block) :
+                    if (empty($block['heading']) && empty($block['text']) && empty($block['image'])) {
+                        continue;
+                    } ?>
+                    <?php
+                    $block_class = 'pp-block';
+                    if (empty($block['image'])) {
+                        $block_class .= ' pp-block--solo';
+                    } elseif (($block['image_side'] ?? 'right') === 'left') {
+                        $block_class .= ' pp-block--left';
+                    } ?>
+                    <div class="<?php echo esc_attr($block_class); ?>">
+                        <div>
+                            <?php if (!empty($block['heading'])) : ?><h2 class="pp-h2"><?php echo esc_html($block['heading']); ?></h2><?php endif; ?>
+                            <?php if (!empty($block['text'])) : ?><div class="pp-rich"><?php echo wp_kses_post($block['text']); ?></div><?php endif; ?>
+                        </div>
+                        <?php if (!empty($block['image'])) : ?>
+                            <div class="pp-block-media"><?php echo wp_get_attachment_image((int) $block['image'], 'large', false, array(
+                                'loading' => 'lazy', 'sizes' => '(max-width: 767px) 100vw, 560px')); ?></div>
+                        <?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </section>
+    <?php endif; ?>
+
+    <?php if ($explore) : ?>
+        <section class="pp-section<?php echo $faqs ? '' : ' pp-section--last'; ?>">
+            <div class="pp-wrap">
+                <?php echo $label('Explore more of our menu'); ?>
+                <div class="pp-explore">
+                    <?php foreach ($explore as $other) :
+                        $name = function_exists('get_field') ? trim((string) get_field('pp_explore_label', $other->ID)) : ''; ?>
+                        <?php if ((int) $other->ID === (int) $page_id) : ?>
+                            <span class="pp-explore-current" aria-current="page"><?php echo esc_html($name ?: get_the_title($other)); ?><small>You&rsquo;re here</small></span>
+                        <?php else : ?>
+                            <a href="<?php echo esc_url(get_permalink($other)); ?>"><?php echo esc_html($name ?: get_the_title($other)); ?><span aria-hidden="true">&rarr;</span></a>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </section>
+    <?php endif; ?>
+
+    <?php if ($faqs) : ?>
+        <section class="pp-section pp-section--last">
+            <div class="pp-wrap pp-faq-grid">
+                <div>
+                    <?php echo $label('Questions'); ?>
+                    <h2 class="pp-h2">FAQs</h2>
+                </div>
+                <div class="pp-faqs">
+                    <?php $first = true; foreach ($faqs as $faq) : ?>
+                        <details<?php echo $first ? ' open' : ''; ?>>
+                            <summary><h3><?php echo esc_html($faq['question']); ?></h3></summary>
+                            <div class="pp-rich"><?php echo wp_kses_post(wpautop($faq['answer'])); ?></div>
+                        </details>
+                    <?php $first = false; endforeach; ?>
+                </div>
+            </div>
+        </section>
+    <?php endif; ?>
+
+</article>
+
+<?php
+endwhile;
+
+get_footer();

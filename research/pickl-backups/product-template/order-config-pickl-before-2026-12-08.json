@@ -1,0 +1,98 @@
+{
+    "catalogue": [
+        {
+            "key": "talabat",
+            "name": "Talabat",
+            "logo": 7622
+        },
+        {
+            "key": "deliveroo",
+            "name": "Deliveroo",
+            "logo": 7623
+        },
+        {
+            "key": "careem",
+            "name": "Careem",
+            "logo": 7619
+        },
+        {
+            "key": "noon-food",
+            "name": "Noon",
+            "logo": false
+        },
+        {
+            "key": "keeta",
+            "name": "Keeta",
+            "logo": 7625
+        },
+        {
+            "key": "snoonu",
+            "name": "Snoonu",
+            "logo": false
+        }
+    ],
+    "countries": {
+        "bh": {
+            "term_id": 133,
+            "order_partners": null
+        },
+        "eg": {
+            "term_id": 135,
+            "order_partners": null
+        },
+        "iq": {
+            "term_id": 142,
+            "order_partners": null
+        },
+        "jo": {
+            "term_id": 136,
+            "order_partners": null
+        },
+        "kw": {
+            "term_id": 143,
+            "order_partners": null
+        },
+        "om": {
+            "term_id": 132,
+            "order_partners": null
+        },
+        "qa": {
+            "term_id": 134,
+            "order_partners": null
+        },
+        "sa": {
+            "term_id": 131,
+            "order_partners": [
+                {
+                    "partner": "keeta",
+                    "url": "https://eatpickl.com/sa/menu/"
+                }
+            ]
+        },
+        "ae": {
+            "term_id": 130,
+            "order_partners": [
+                {
+                    "partner": "careem",
+                    "url": "https://www.careem.com/en-ae/food/city/dubai/outlet/pickl-city-walk-1089755/?srsltid=AYCX9vJLbMpaLtwI1o3HwtRs_1hassUPL3pTjl13APS4_C7rAdfuNloE"
+                },
+                {
+                    "partner": "talabat",
+                    "url": "https://www.talabat.com/uae/pickl-dubai-silicon-oasis"
+                },
+                {
+                    "partner": "deliveroo",
+                    "url": "https://deliveroo.ae/en/brands/pickl"
+                },
+                {
+                    "partner": "keeta",
+                    "url": "https://eatpickl.com/ae/dubai/"
+                },
+                {
+                    "partner": "noon-food",
+                    "url": "https://food.noon.com/uae-en/outlet/PCKLH2KV3I/"
+                }
+            ]
+        }
+    }
+}

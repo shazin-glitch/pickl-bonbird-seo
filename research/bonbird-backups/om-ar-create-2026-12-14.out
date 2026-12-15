@@ -1,0 +1,6 @@
+ar id=48217 parent=544 https://bonbirdchicken.com/om/ar/
+muscat id=48219 parent=48217 https://bonbirdchicken.com/om/ar/muscat/
+seeb id=48221 parent=48217 https://bonbirdchicken.com/om/ar/seeb/
+souq-al-madina id=48223 parent=48219 https://bonbirdchicken.com/om/ar/muscat/souq-al-madina/
+al-khoudh id=48225 parent=48221 https://bonbirdchicken.com/om/ar/seeb/al-khoudh/
+IDS {"ar":48217,"muscat":48219,"seeb":48221,"souq-al-madina":48223,"al-khoudh":48225}

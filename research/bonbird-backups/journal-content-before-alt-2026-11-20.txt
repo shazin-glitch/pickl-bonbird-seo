@@ -1,0 +1,147 @@
+=== 1175 post publish /pk/journal/bonbird-has-landed-in-dolmen-mall-lahore/
+---BACKUP-BEGIN 1175---
+<h2 data-path-to-node="7">THE FOOD COURT TAKEOVER</h2>
+<p data-path-to-node="8">We aren’t here to blend in with the usual mall options. We’ve brought our signature clean white tiles and "no bull" attitude to the heart of the action.</p>
+<p data-path-to-node="8"><img src="https://bonbirdchicken.com/wp-content/uploads/2026/03/bonbird-dolmen-mall-3.jpg" alt="" width="1000" height="789" /></p>
+<p data-path-to-node="9">The fryers are locked in and the crew is ready to serve the squad. We operate on a simple standard: 100% fresh chicken, zero hormones, zero antibiotics, and zero preservatives. We prep and fry everything fresh on the line so you know exactly what you’re getting.</p>
+
+<h2 data-path-to-node="10">BUCKETS AND DIPS</h2>
+<p data-path-to-node="11">Whether you’re taking a break from a shopping haul or you pulled up to the mall specifically to eat, we have the format to match.</p>
+<p data-path-to-node="11"><img src="https://bonbirdchicken.com/wp-content/uploads/2026/03/Bonbird-Dolmen-Mall-2-820x1024.jpeg" alt="" width="820" height="1024" /></p>
+<p data-path-to-node="12">If you’re rolling with the crew, go straight for a massive bucket of our fresh, bone-in chicken. You pick the heat—from our crowd-favorite Chicken Salt all the way up to the unapologetic Nashville-style XXX Hot.</p>
+<p data-path-to-node="12"><img src="https://bonbirdchicken.com/wp-content/uploads/2026/03/bonbird-dolmen-mall-4-819x1024.jpeg" alt="" width="819" height="1024" /></p>
+<p data-path-to-node="13">And whatever you do, don’t skip the dips. Grab a hand-breaded tender and drown it in our Mega Bon sauces. We don’t do dry food, and we definitely don’t hold back on the flavor.</p>
+<p data-path-to-node="14">Chalo, Lahore. <strong><a href="https://bonbirdchicken.com/pk/locations/">Get to Dolmen Mall</a></strong> and come hungry.</p>
+---BACKUP-END 1175---
+  att=1177 -> Bonbird Dolmen Mall team, Lahore
+  att=1178 -> Bonbird fried chicken bucket at Dolmen Mall, Lahore
+  att=1179 -> Bonbird chicken tender dipped in sauce
+  1175 changes=3
+=== 47171 post publish /om/journal/bonbird-oman-opening/
+---BACKUP-BEGIN 47171---
+<h2>Bonbird Is Open in Oman</h2>
+It's here. <a href="/om/">Bonbird Oman</a> is open and serving fresh fried chicken at Souq Al Madina in Muscat and Al Khoudh in Seeb. Made to order. Never frozen. No compromises.
+
+If you've ever made the drive up to Dubai chasing the food scene, you already know how this goes. The fried chicken. The Chicken Melt. The Bon Gravy. Now you don't have to leave Oman for any of it.
+<h2>What's the Deal With the Menu?</h2>
+Same full menu. Same standards. Let's break it down.
+<h3>Pick Your Bird</h3>
+<img class="aligncenter wp-image-1199 size-full" src="https://bonbirdchicken.com/wp-content/uploads/2026/03/002.jpg" alt="" width="900" height="717" />Bone-in pieces by the bucket or box. Tenders your way. Sandwiches, wraps, rice bowls. The full lineup is in Oman now.
+
+Then you pick how you want it. That's where the spice system comes in. Go Plain Jane if you're keeping it clean. Step up to Medium, Hot, or XXX if you want heat. Or skip the spice levels entirely and pick a flavour: Garlic Parm, Jamaican Tang, Jalapeño, Lemon Pepper, or Chicken Salt. Every piece of chicken is fresh, hormone free, and antibiotic free. Made fresh. To order.
+<h3>The Sandwiches Worth Knowing</h3>
+<img class="aligncenter wp-image-46937 size-large" src="https://bonbirdchicken.com/wp-content/uploads/2026/07/Copy-of-Classic-Burger-2-1024x683.jpg" alt="" width="1024" height="683" />The Classic Chicken Burger is exactly what it sounds like: fresh fried chicken, lettuce, herb mayo. Clean. Honest. No fuss.
+
+<img class="aligncenter wp-image-323 size-large" src="https://bonbirdchicken.com/wp-content/uploads/2023/04/chicken-sandwich-burger-03.psd-1024x683.jpg" alt="Bonbird Good Good Chicken Burger" width="1024" height="683" />The Good Good Chicken Burger swaps the mayo for Good Good Sauce. If you know, you know.
+
+<img class="aligncenter wp-image-46940 size-large" src="https://bonbirdchicken.com/wp-content/uploads/2026/07/Copy-of-Korean-Burger-1024x683.jpg" alt="" width="1024" height="683" />The Korean Chicken Burger brings gochujang sauce and ranch into the mix. Cabbage over lettuce. Different hit entirely.
+
+<img class="aligncenter wp-image-46939 size-large" src="https://bonbirdchicken.com/wp-content/uploads/2026/07/Copy-of-CHICKEN-SANDWICH-MELT_1-1024x683.jpg" alt="" width="1024" height="683" />Then there's The Chicken Melt. Fresh fried chicken, triple cheese, cabbage and Good Good Sauce. It's the one Champs keep coming back for.
+<h3>Wraps and Rice Bowls</h3>
+<img class="aligncenter wp-image-1203 size-full" src="https://bonbirdchicken.com/wp-content/uploads/2026/03/SNACKAWRAP_V2_5-1.jpg" alt="snackawrap in Dubai" width="1000" height="813" />The Bon Wrap comes stuffed with chicken tenders, cheese, lettuce, tomato and your sauce of choice. Want something smaller? The Snack-A-Wrap has you covered.
+
+<img class="aligncenter wp-image-46948 size-full" src="https://bonbirdchicken.com/wp-content/uploads/2026/07/mac-wrap.jpeg" alt="" width="681" height="383" />If you like to do things a little extra, the mega wraps are just what you need.
+
+<img class="aligncenter wp-image-46977 size-large" src="https://bonbirdchicken.com/wp-content/uploads/2026/07/korean-rice-bowl-1024x682.jpeg" alt="" width="1024" height="682" />The rice bowls run on turmeric rice. Classic or Korean. Both built around fresh fried chicken and finished properly.
+<h3>Sides That Actually Matter</h3>
+Chicken Salt Fries. Mac and Three Cheese. Mash Potato with Bon Gravy. Dill Pickles or Chilli Pickles on the side. Slaw if you want it.
+<h2>Where to Find Us in Oman</h2>
+Two spots. Both open now.
+
+Muscat: Souq Al Madina. Hit the <a href="/om/muscat/">Bonbird Muscat page</a> for everything you need.
+
+Seeb: Al Khoudh. Full details on the <a href="/om/seeb/">Bonbird Seeb page</a>.
+
+More to come. Watch this space.
+<h2>All Bird. No Bull.</h2>
+Fresh chicken. Real flavour. No frozen shortcuts. That's what Bonbird is, wherever it opens. Oman is no different. Come eat like a Champ.
+---BACKUP-END 47171---
+  att=1199 -> Bonbird fried chicken platter with fries, coleslaw and sauce
+  att=46937 -> Bonbird Classic Burger
+  att=46940 -> Bonbird Korean Burger
+  att=46939 -> Bonbird Chicken Sandwich Melt
+  att=46948 -> Bonbird Chicken Mac Mega Wrap
+  att=46977 -> Bonbird Korean Rice Bowl
+  47171 changes=6
+=== 1153 post publish /ae/journal/bonbird-mega-bon-wraps/
+---BACKUP-BEGIN 1153---
+<img src="https://bonbirdchicken.com/wp-content/uploads/2026/03/mega-bon-wraps-820x1024.jpg" alt="Mega Bon Wraps" width="820" height="1024" />
+<p data-path-to-node="4">Listen, Champ. The next chapter of the iconic Messy platform is officially here.</p>
+<p data-path-to-node="6">You proved you have a serious appetite for bold, unapologetic formats when we dropped the Messy Bon Bowls. You wanted more of that saucy, over-the-top, messy goodness, so we delivered.</p>
+<p data-path-to-node="3">We took everything you obsessed over and tucked it into a <b data-path-to-node="3" data-index-in-node="69">mega bon wrap</b>. Same bold flavours, now wrapped and ready to go!</p>
+<p data-path-to-node="4">Here is what is dropping.</p>
+
+<h2 data-path-to-node="8">MEET THE MEGA BON LINEUP</h2>
+<b data-path-to-node="10,0,0" data-index-in-node="0">Chicken Mac Mega Wrap:</b><img src="https://bonbirdchicken.com/wp-content/uploads/2026/03/Chicken-Mac-Mega-Wrap-1-169x300.jpg" alt="Bonbird Chicken Mac Mega Wrap" width="169" height="300" />
+
+We don't hold back. This wrap is loaded with fresh fried chicken tenders, chicken salt fries, cheese, a massive scoop of our mac &amp; three cheese, and tied together with our signature good good sauce.
+<p data-path-to-node="10,1,0"><b data-path-to-node="10,1,0" data-index-in-node="0">Chicken Slaw Mega Wrap:</b><img src="https://bonbirdchicken.com/wp-content/uploads/2026/03/Chicken-Slaw-Mega-Wrap-1-169x300.jpg" alt="Bonbird Chicken Slaw Mega Wrap" width="169" height="300" />
+Looking for that perfect crunch? We stack fresh fried chicken tenders, chicken salt fries, and cheese, then cut through the richness with fresh slaw and classic ranch.</p>
+<p data-path-to-node="10,2,0"><b data-path-to-node="10,2,0" data-index-in-node="0">The Works Mega Wrap:</b> <img src="https://bonbirdchicken.com/wp-content/uploads/2026/03/The-Works-Mega-Wrap-1-169x300.jpg" alt="" width="169" height="300" /></p>
+<p data-path-to-node="10,2,0">For the champs who refuse to compromise. This is the absolute heavyweight: fresh fried chicken tenders, chicken salt fries, cheese, mac &amp; three cheese, <i data-path-to-node="10,2,0" data-index-in-node="173">and</i> slaw, completely drenched in buffalo sauce to bring the heat.</p>
+
+<h2 data-path-to-node="11">GET IT BEFORE IT'S GONE</h2>
+<p data-path-to-node="12">The Mega Bon Wraps are the second chapter in our regional specials series. They are designed to bring the heat and turn up the mess, but they are not a permanent fixture.</p>
+<p data-path-to-node="13">They are live now at all Bonbird locations. Get in before the mess runs out.</p>
+<p data-path-to-node="14">Available for dine-in only. Drop by your <strong><a href="https://bonbirdchicken.com/ae/locations/" target="_blank" rel="noopener">nearest Bonbird location</a></strong> to grab yours now.</p>
+
+---BACKUP-END 1153---
+  att=1158 -> Bonbird The Works Mega Wrap
+  1153 changes=1
+=== 1197 post publish /ae/journal/why-bonbird-serves-the-best-fried-chicken-in-abu-dhabi/
+---BACKUP-BEGIN 1197---
+<p data-path-to-node="5">Abu Dhabi, the verdict is officially in.</p>
+<p data-path-to-node="6">When we touched down in Gardens Plaza, Khalifa City last year, setting up shop right next door to our older brother Pickl, we didn't just come to blend in with the capital's fast-food crowd. We came to completely reset the baseline and serve the undisputed <b data-path-to-node="6" data-index-in-node="257">best fried chicken in Abu Dhabi</b>.</p>
+<p data-path-to-node="7">If you’re one of the few who hasn't dropped your usual order to come see what the hype is about, here is exactly why you need to step up to the counter.</p>
+
+<h2 data-path-to-node="8">BUILT FOR THE KHALIFA CITY CREW</h2>
+<p data-path-to-node="9">Khalifa City is packed with schools, families, and people who know good food. You needed a proper spot to pull up to, so we built exactly that.</p>
+<p data-path-to-node="10">This isn't a cramped takeaway kiosk. Our Gardens Plaza venue is a full-scale, 60-seat dine-in space. Whether you are doing an after-school run, grabbing a massive lunch with the squad, or pulling up for a late-night bucket drop, we’ve got the space and the energy to match. We are keeping the fryers hot every single day from 10:00 AM straight through to 1:00 AM.</p>
+P.S. We've got ping pong table too so you and your mate can challenge each other and whoever loses has to try the XXX hot tenders.. just saying.
+<h2 data-path-to-node="11">THE UNCOMPROMISING STANDARD</h2>
+<p data-path-to-node="12">Malls and standard drive-thrus are famous for sad, heavily processed shortcuts. That’s not how we operate.</p>
+<p data-path-to-node="13">Our "All Bird, No Bull" ethos is a strict operational standard. We don't serve frozen patties or mystery meat. When you order from Bonbird, you are getting premium, hand-breaded real chicken. It is 100% free of hormones, antibiotics, and preservatives. That clean, uncompromising quality is exactly what it takes to claim the title of the <b data-path-to-node="13" data-index-in-node="345">best fried chicken in Abu Dhabi</b>.
+<img src="https://bonbirdchicken.com/wp-content/uploads/2026/03/002.jpg" alt="" width="900" height="717" /></p>
+
+<h2 data-path-to-node="14">9 WAYS TO BRING THE HEAT</h2>
+<p data-path-to-node="15">A premium chicken shop gives you control. We don't just hand you a basic piece of chicken and call it a day.</p>
+<p data-path-to-node="16">You take total control of the flavor profile with our 8 signature seasonings and heat levels. Keep it stripped back with Plain Jane, dust it heavily in our cult-favorite Chicken Salt, or step it up to our XXX Hot spice.</p>
+When you pair these spices with our massive bone-in buckets, fresh heavyweight tenders, stacked Melts, Chicken Burgers and wraps, you’ve got a menu that completely blows past the competition and we're not even talking about the sides yet. The Mac &amp; Three cheese is to die for and the oh so messy bon bowls, you are in for a treat.
+<h2 data-path-to-node="17">WE CAME TO STAY</h2>
+<p data-path-to-node="18">Bringing Bonbird to the capital wasn’t just another pin on the map. It was a massive moment for our entire team.</p>
+<p data-path-to-node="19">When we first launched the venue, Steve Flawith, Founder and CEO of Yolk Brands, put it perfectly:</p>
+
+<blockquote data-path-to-node="20">
+<p data-path-to-node="20,0"><i data-path-to-node="20,0" data-index-in-node="0">“Bringing Bonbird to Abu Dhabi is a major milestone in our broader vision for the brand... As the capital of the UAE, it’s a key city in our roadmap and plays an important role in accelerating our national growth. Since launching Bonbird, we’ve always believed in its potential to scale across borders.”</i></p>
+</blockquote>
+<p data-path-to-node="21">Abu Dhabi, the standard has officially changed. The doors are open, the fryers are hot, and the food is ready. Yalla.</p>
+<a href="https://bonbirdchicken.com/ae/locations/"><strong>Come on down</strong> </a>or <a href="https://bonbirdchicken.com/ae/order/"><strong>order online</strong></a> and see for your self what the best fried chicken in Abu Dhabi tastes like.
+
+---BACKUP-END 1197---
+  att=1199 -> Bonbird fried chicken platter with fries, coleslaw and sauce
+  1197 changes=1
+=== 1180 post publish /qa/journal/proper-fried-chicken-doha-bonbird-west-walk/
+---BACKUP-BEGIN 1180---
+<p data-path-to-node="4">We couldn’t let Pickl have all the fun.</p>
+<p data-path-to-node="5">After watching our older brother take Qatar by storm, we knew it was time to bring our unapologetic energy across the border. Bonbird is officially open in Doha, setting up shop right next door to Pickl in the heart of the West Walk district.</p>
+
+<h2 data-path-to-node="6">EAST LONDON MEETS WEST WALK</h2>
+We didn’t just bring the food; we brought the entire Bonbird culture.
+
+This venue is our modern take on the classic East London community chicken shop. We stripped away the plastic fast-food look and built a space that fuses clean, minimalist lines with an unmistakable urban edge. With prime indoor and outdoor seating, it’s the exact right setup to grab a table and indulge in <a href="/qa/doha/"><strong>the best fried chicken in Doha</strong></a>.
+<h2 data-path-to-node="9">CLOSING THE GAP</h2>
+<p data-path-to-node="10">Doha has a highly sophisticated culinary scene, but there was a massive void for a genuinely premium quick-service joint. Abdallah Salami, Head of Operations at Golondrina Hospitality, hit the nail on the head: <i data-path-to-node="10" data-index-in-node="211">“Bringing Bonbird to Qatar is a great opportunity to fill the gap in the market for a premium QSR product.”</i></p>
+<p data-path-to-node="10"><img src="https://bonbirdchicken.com/wp-content/uploads/2026/03/DSC00212-1-1.jpg" alt="" width="800" height="1000" /></p>
+<p data-path-to-node="11">We are here to fill that void by maintaining our absolute baseline standard. No antibiotics, no preservatives, and zero hormones. Just fresh, high-quality chicken prepared with respect. We don’t need to rely on industrial processing to serve a proper meal.</p>
+
+<h2 data-path-to-node="12">THE ULTIMATE CULINARY DESTINATION</h2>
+<p data-path-to-node="13">Teaming up with Golondrina Hospitality allowed us to build something entirely unique for the neighborhood.</p>
+<p data-path-to-node="14">As our founder Stephen Flawith put it:
+<i data-path-to-node="14" data-index-in-node="37">“Having Bonbird and Pickl side by side allows us to create a unique culinary destination in West Walk. We’ve seen from Pickl’s success that the people of Doha appreciate great quality food.”</i></p>
+Now you can bounce between the best burgers and the sharpest chicken shop on the block. And to make sure everyone gets a taste of the action without overthinking it, we dropped our legendary Snackawrap on the menu for just QR 10. Incredible value, zero compromises.
+<p data-path-to-node="15">The doors are open. The fryers are hot.</p>
+<p data-path-to-node="16"><a href="https://bonbirdchicken.com/qa/locations/"><strong>See you at West Walk Champ.</strong></a></p>
+
+---BACKUP-END 1180---
+  att=1183 -> Bonbird spicy fried chicken drumstick with fries and dips
+  1180 changes=1
