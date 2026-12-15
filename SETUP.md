@@ -4556,6 +4556,12 @@ Audit now hits 12 pages, **every one verified `200` live**: `/ae/`, `/ae/menu/`,
 
 **Confidence + honest caveat:** the query-string change matches code that is known to work for the identical scheduled-function setup, so I'm confident in the mechanism. The one thing only a live run confirms is that an HTTP GET to this function surfaces `queryStringParameters.brand` (the dashboard "Run" simulates a *cron* event, which is why that path shows `via=scheduled`; a real HTTP GET from the wrapper should be `via=internal` with the brand present). The v7.8.8 logs will show it plainly.
 
+### v7.9.148 — Bonbird Menu schema on every market menu page (records only)
+- Nest code untouched. Bonbird `bp-menu` plugin (rebuild repo) now appends schema.org Menu JSON-LD to the menu it renders: same data as the cards, currency from `bp_menu_countries`, so /ae/ /om/ /qa/ /pk/ menus (48/48/47/69 items) and any future market get it with no code change. Tier offer names (Solo/Combo, Reg/Mega...) only on multi-price items, matched to the page.
+- Pickl already had Menu schema on all 7 open markets (Kevin's pickl-menu plugin); verified, no change. /kw/menu/ shows AED (not open).
+- Sheet P38 + B34 Done with Task comments. Oman menu data gap flagged: Korean Chicken Melt + Choose Your Flavour Fries have no price.
+- Gotcha: in zsh, `scp file $H:path` treats `:s` as a substitution modifier and copies LOCALLY. Always write `"${H}:path"`.
+
 ### v7.9.147 — Bonbird Arabic (Phase 6 start) live+noindex, Qatar English menu-fact fix, Pickl order partners + GBP menus (records only)
 - Nest code untouched. Site work is on the Bonbird live theme (repo `~/Documents/bonbird-website-rebuild`, see its PROJECT-STATUS.md 2026-12-14) and Pickl WP (dev + replicated on live, never a WPE env push).
 - **Bonbird Arabic language layer** (theme `inc/_i18n.php`, `inc/i18n/ar.json`, `static/css/lang-ar.css`, `static/fonts/`): Arabic pages are child pages at `/{market}/ar/...`; `bonbird_t()` strings, `lang="ar" dir="rtl"`, Arabic fonts per the brand hierarchy aliased under the English family names (Akhand = Beni, El Messiri = Neue Haas Bold, Noto Sans Arabic = Neue Haas Roman), grids keep English order (only text RTL), phone numbers LTR.

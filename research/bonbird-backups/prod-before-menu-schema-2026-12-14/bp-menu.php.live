@@ -1,0 +1,1701 @@
+<?php
+/**
+ * Plugin Name: B&P Menu
+ * Description: Lightweight dashboard-managed Bonbird menu with country pricing.
+ * Version: 2.0.1
+ * Author: Habib
+ * Text Domain: bp-menu
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+final class BP_Menu_Plugin {
+    const VERSION = '2.0.1';
+    const CONTENT_VERSION = 'bonbird-uae-menu-2026-07-13-v1';
+    const CATEGORY_POST_TYPE = 'ssm_menu_category';
+    const ITEM_POST_TYPE = 'ssm_menu_item';
+
+    public static function init() {
+        add_action('init', array(__CLASS__, 'register_post_types'));
+        add_action('add_meta_boxes', array(__CLASS__, 'add_meta_boxes'));
+        add_action('save_post_' . self::CATEGORY_POST_TYPE, array(__CLASS__, 'save_category_meta'));
+        add_action('save_post_' . self::ITEM_POST_TYPE, array(__CLASS__, 'save_item_meta'));
+        add_action('admin_menu', array(__CLASS__, 'add_demo_page'));
+        add_action('admin_enqueue_scripts', array(__CLASS__, 'admin_assets'));
+        add_filter('style_loader_tag', array(__CLASS__, 'protect_asset_style_tag'), 10, 4);
+        add_filter('script_loader_tag', array(__CLASS__, 'protect_asset_script_tag'), 10, 3);
+        self::register_shortcodes();
+    }
+
+    public static function register_shortcodes() {
+        add_shortcode('bp_menu', array(__CLASS__, 'render_shortcode'));
+
+        foreach (array_keys(self::countries()) as $country) {
+            add_shortcode('bp_menu_' . $country, function ($atts) use ($country) {
+                $atts = is_array($atts) ? $atts : array();
+                $atts['country'] = $country;
+                return BP_Menu_Plugin::render_shortcode($atts);
+            });
+        }
+    }
+
+    public static function activate() {
+        self::register_post_types();
+        self::seed_demo_data();
+        flush_rewrite_rules();
+    }
+
+    public static function deactivate() {
+        flush_rewrite_rules();
+    }
+
+    public static function register_post_types() {
+        register_post_type(self::ITEM_POST_TYPE, array(
+            'labels' => array(
+                'name' => __('Menu Items', 'bp-menu'),
+                'singular_name' => __('Menu Item', 'bp-menu'),
+                'add_new_item' => __('Add New Menu Item', 'bp-menu'),
+                'edit_item' => __('Edit Menu Item', 'bp-menu'),
+                'menu_name' => __('B&P Menu', 'bp-menu'),
+            ),
+            'public' => false,
+            'show_ui' => true,
+            'show_in_menu' => true,
+            'menu_icon' => 'dashicons-food',
+            'supports' => array('title', 'thumbnail', 'revisions'),
+            'capability_type' => 'post',
+        ));
+
+        register_post_type(self::CATEGORY_POST_TYPE, array(
+            'labels' => array(
+                'name' => __('Menu Categories', 'bp-menu'),
+                'singular_name' => __('Menu Category', 'bp-menu'),
+                'add_new_item' => __('Add New Menu Category', 'bp-menu'),
+                'edit_item' => __('Edit Menu Category', 'bp-menu'),
+                'menu_name' => __('Categories', 'bp-menu'),
+            ),
+            'public' => false,
+            'show_ui' => true,
+            'show_in_menu' => 'edit.php?post_type=' . self::ITEM_POST_TYPE,
+            'supports' => array('title', 'revisions'),
+            'capability_type' => 'post',
+        ));
+    }
+
+    public static function admin_assets() {
+        $screen = get_current_screen();
+        if ($screen && (in_array($screen->post_type, array(self::CATEGORY_POST_TYPE, self::ITEM_POST_TYPE), true) || strpos((string) $screen->id, 'ssm-demo-import') !== false)) {
+            wp_enqueue_style('bp-menu-admin', plugins_url('assets/css/admin.css', __FILE__), array(), self::asset_version('assets/css/admin.css'));
+            wp_enqueue_script('bp-menu-admin', plugins_url('assets/js/admin.js', __FILE__), array('jquery', 'jquery-ui-sortable'), self::asset_version('assets/js/admin.js'), true);
+        }
+    }
+
+    public static function protect_asset_style_tag($html, $handle, $href, $media) {
+        if (strpos((string) $handle, 'bp-menu-') !== 0 || strpos($html, 'data-no-minify=') !== false) {
+            return $html;
+        }
+
+        return str_replace('<link ', '<link data-no-minify="1" data-noptimize="1" ', $html);
+    }
+
+    public static function protect_asset_script_tag($tag, $handle, $src) {
+        if (strpos((string) $handle, 'bp-menu-') !== 0 || strpos($tag, 'data-no-minify=') !== false) {
+            return $tag;
+        }
+
+        return str_replace('<script ', '<script data-no-minify="1" data-noptimize="1" data-cfasync="false" ', $tag);
+    }
+
+    public static function add_demo_page() {
+        add_submenu_page(
+            'edit.php?post_type=' . self::ITEM_POST_TYPE,
+            __('Demo Import', 'bp-menu'),
+            __('Demo Import', 'bp-menu'),
+            'manage_options',
+            'ssm-demo-import',
+            array(__CLASS__, 'render_demo_page')
+        );
+    }
+
+    public static function render_demo_page() {
+        if (!current_user_can('manage_options')) {
+            return;
+        }
+
+        if (isset($_POST['ssm_settings_nonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['ssm_settings_nonce'])), 'ssm_save_settings')) {
+            $banner_urls = array();
+            $posted_banners = isset($_POST['bp_menu_banner_urls']) && is_array($_POST['bp_menu_banner_urls']) ? wp_unslash($_POST['bp_menu_banner_urls']) : array();
+            $flavour_guides = self::flavour_guides_for_admin();
+            $posted_flavour_guides = isset($_POST['bp_menu_flavour_guides']) && is_array($_POST['bp_menu_flavour_guides']) ? wp_unslash($_POST['bp_menu_flavour_guides']) : array();
+            $posted_disabled_guides = isset($_POST['bp_menu_flavour_disabled']) && is_array($_POST['bp_menu_flavour_disabled']) ? wp_unslash($_POST['bp_menu_flavour_disabled']) : array();
+
+            foreach (self::countries() as $country_key => $country_data) {
+                $banner_urls[$country_key] = esc_url_raw($posted_banners[$country_key] ?? '');
+                if (isset($posted_flavour_guides[$country_key]) && is_array($posted_flavour_guides[$country_key])) {
+                    $guide = $posted_flavour_guides[$country_key];
+                    $boxes = array();
+                    $posted_boxes = isset($guide['boxes']) && is_array($guide['boxes']) ? $guide['boxes'] : array();
+                    for ($box_index = 0; $box_index < 9; $box_index++) {
+                        $boxes[$box_index] = sanitize_text_field($posted_boxes[$box_index] ?? '');
+                    }
+
+                    $flavour_guides[$country_key] = array(
+                        'disabled' => !empty($posted_disabled_guides[$country_key]),
+                        'heading' => sanitize_text_field($guide['heading'] ?? ''),
+                        'note' => sanitize_textarea_field($guide['note'] ?? ''),
+                        'boxes' => $boxes,
+                    );
+                }
+            }
+
+            update_option('bp_menu_banner_urls', $banner_urls);
+            update_option('bp_menu_banner_url', $banner_urls['uae'] ?? '');
+            update_option('bp_menu_flavour_guides', $flavour_guides);
+            echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__('Menu settings saved.', 'bp-menu') . '</p></div>';
+        }
+
+        if (isset($_POST['ssm_demo_nonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['ssm_demo_nonce'])), 'ssm_import_demo')) {
+            if (self::seed_demo_data()) {
+                echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__('Starter country menus imported.', 'bp-menu') . '</p></div>';
+            } else {
+                echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__('Import skipped because menu content already exists. Existing categories, items, prices, descriptions, images, and ordering were not changed.', 'bp-menu') . '</p></div>';
+            }
+        }
+
+        $banner_urls = self::banner_urls_for_admin();
+        $flavour_guides = self::flavour_guides_for_admin();
+        ?>
+        <div class="wrap ssm-settings-wrap">
+            <h1><?php esc_html_e('B&P Menu Settings', 'bp-menu'); ?></h1>
+            <p><?php esc_html_e('Settings and starter data are managed without replacing existing menu categories or items.', 'bp-menu'); ?></p>
+            <h2><?php esc_html_e('Country Banners', 'bp-menu'); ?></h2>
+            <form method="post" class="ssm-settings-form">
+                <?php wp_nonce_field('ssm_save_settings', 'ssm_settings_nonce'); ?>
+                <div class="ssm-banner-url-grid">
+                    <?php foreach (self::countries() as $country_key => $country_data) : ?>
+                        <label>
+                            <span><?php echo esc_html($country_data['label'] . ' banner URL'); ?></span>
+                            <input type="url" name="bp_menu_banner_urls[<?php echo esc_attr($country_key); ?>]" value="<?php echo esc_attr($banner_urls[$country_key] ?? ''); ?>" placeholder="https://example.com/banner.jpg">
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+                <h2><?php esc_html_e('Select Your Flavour Guide', 'bp-menu'); ?></h2>
+                <p><?php esc_html_e('Edit the flavour guide separately for each country. Background colours stay fixed; text can be changed and the section can be disabled per country.', 'bp-menu'); ?></p>
+                <div class="ssm-flavour-admin-grid">
+                    <?php foreach (self::countries() as $country_key => $country_data) : ?>
+                        <?php $guide = $flavour_guides[$country_key] ?? self::default_flavour_guide(); ?>
+                        <div class="ssm-flavour-admin-card">
+                            <h3><?php echo esc_html($country_data['label']); ?></h3>
+                            <label class="ssm-inline-check">
+                                <input type="checkbox" name="bp_menu_flavour_disabled[<?php echo esc_attr($country_key); ?>]" value="1" <?php checked(!empty($guide['disabled'])); ?>>
+                                <span><?php esc_html_e('Disable this section on this country menu', 'bp-menu'); ?></span>
+                            </label>
+                            <label>
+                                <span><?php esc_html_e('Heading', 'bp-menu'); ?></span>
+                                <input type="text" name="bp_menu_flavour_guides[<?php echo esc_attr($country_key); ?>][heading]" value="<?php echo esc_attr($guide['heading']); ?>">
+                            </label>
+                            <label>
+                                <span><?php esc_html_e('Description Below Boxes', 'bp-menu'); ?></span>
+                                <textarea name="bp_menu_flavour_guides[<?php echo esc_attr($country_key); ?>][note]" rows="3"><?php echo esc_textarea($guide['note']); ?></textarea>
+                            </label>
+                            <div class="ssm-flavour-box-admin-grid">
+                                <?php for ($box_index = 0; $box_index < 9; $box_index++) : ?>
+                                    <label>
+                                        <span><?php printf(esc_html__('Box %d', 'bp-menu'), $box_index + 1); ?></span>
+                                        <input type="text" name="bp_menu_flavour_guides[<?php echo esc_attr($country_key); ?>][boxes][<?php echo esc_attr($box_index); ?>]" value="<?php echo esc_attr($guide['boxes'][$box_index] ?? ''); ?>">
+                                    </label>
+                                <?php endfor; ?>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+                <?php submit_button(__('Save Menu Settings', 'bp-menu'), 'secondary'); ?>
+            </form>
+            <form method="post">
+                <?php wp_nonce_field('ssm_import_demo', 'ssm_demo_nonce'); ?>
+                <h2><?php esc_html_e('Starter Menu Import', 'bp-menu'); ?></h2>
+                <p><?php esc_html_e('This import runs only when no B&P menu categories or items exist. It never replaces live menu data.', 'bp-menu'); ?></p>
+                <?php submit_button(__('Import Starter Menus (Empty Site Only)', 'bp-menu')); ?>
+            </form>
+            <p><code>[bp_menu_uae]</code> <code>[bp_menu_pakistan]</code> <code>[bp_menu_qatar]</code> <code>[bp_menu_oman]</code></p>
+        </div>
+        <?php
+    }
+
+    public static function add_meta_boxes() {
+        add_meta_box('ssm_category_details', __('Category Details', 'bp-menu'), array(__CLASS__, 'render_category_meta_box'), self::CATEGORY_POST_TYPE, 'normal', 'high');
+        add_meta_box('ssm_item_details', __('Menu Item Details', 'bp-menu'), array(__CLASS__, 'render_item_meta_box'), self::ITEM_POST_TYPE, 'normal', 'high');
+    }
+
+    public static function render_category_meta_box($post) {
+        wp_nonce_field('ssm_save_category_meta', 'ssm_category_nonce');
+
+        $icon = get_post_meta($post->ID, '_ssm_category_icon', true);
+        $note = get_post_meta($post->ID, '_ssm_category_note', true);
+        $country_notes = self::category_notes_for_admin($post->ID);
+        $order = get_post_meta($post->ID, '_ssm_category_order', true);
+        $category_items = self::get_items_for_category_admin($post->ID);
+        ?>
+        <div class="ssm-admin-grid">
+            <label>
+                <span><?php esc_html_e('Icon', 'bp-menu'); ?></span>
+                <select name="ssm_category_icon">
+                    <?php foreach (self::icon_options() as $value => $label) : ?>
+                        <option value="<?php echo esc_attr($value); ?>" <?php selected($icon, $value); ?>><?php echo esc_html($label); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <label>
+                <span><?php esc_html_e('Display Order', 'bp-menu'); ?></span>
+                <input type="number" name="ssm_category_order" value="<?php echo esc_attr($order === '' ? 0 : $order); ?>">
+            </label>
+            <label class="ssm-admin-wide">
+                <span><?php esc_html_e('Shared Category Description', 'bp-menu'); ?></span>
+                <textarea name="ssm_category_note" rows="4"><?php echo esc_textarea($note); ?></textarea>
+                <small><?php esc_html_e('Default category description used by every country unless a country-specific description below is filled.', 'bp-menu'); ?></small>
+            </label>
+            <div class="ssm-admin-wide">
+                <span class="ssm-admin-section-title"><?php esc_html_e('Country Category Descriptions', 'bp-menu'); ?></span>
+                <div class="ssm-country-description-grid">
+                    <?php foreach (self::countries() as $country_key => $country_data) : ?>
+                        <label>
+                            <span><?php echo esc_html($country_data['label']); ?></span>
+                            <textarea name="ssm_category_notes[<?php echo esc_attr($country_key); ?>]" rows="3" placeholder="<?php esc_attr_e('Leave blank to use shared category description', 'bp-menu'); ?>"><?php echo esc_textarea($country_notes[$country_key] ?? ''); ?></textarea>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <div class="ssm-admin-wide">
+                <span class="ssm-admin-section-title"><?php esc_html_e('Drag Menu Items Order', 'bp-menu'); ?></span>
+                <input type="hidden" name="ssm_category_item_order_dirty" class="ssm-category-item-order-dirty" value="0">
+                <?php if (!empty($category_items)) : ?>
+                    <ul class="ssm-category-item-sort" data-ssm-sortable-items>
+                        <?php foreach ($category_items as $item) : ?>
+                            <?php $item_order = get_post_meta($item->ID, '_ssm_item_order', true); ?>
+                            <li class="ssm-category-item-sort-row">
+                                <span class="ssm-drag-handle" aria-hidden="true">::</span>
+                                <span class="ssm-sort-title"><?php echo esc_html($item->post_title); ?></span>
+                                <span class="ssm-sort-order"><?php printf(esc_html__('Order %s', 'bp-menu'), esc_html($item_order === '' ? '0' : $item_order)); ?></span>
+                                <input type="hidden" name="ssm_category_item_order[]" value="<?php echo esc_attr($item->ID); ?>">
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <small><?php esc_html_e('Drag items into the order you want, then update this category. Current frontend order stays unchanged until you drag and save.', 'bp-menu'); ?></small>
+                <?php else : ?>
+                    <p class="ssm-admin-muted"><?php esc_html_e('No menu items are currently assigned to this category.', 'bp-menu'); ?></p>
+                <?php endif; ?>
+            </div>
+        </div>
+        <?php
+    }
+
+    public static function render_item_meta_box($post) {
+        wp_nonce_field('ssm_save_item_meta', 'ssm_item_nonce');
+
+        $category_id = (int) get_post_meta($post->ID, '_ssm_item_category', true);
+        $description = get_post_meta($post->ID, '_ssm_item_description', true);
+        $country_descriptions = self::item_descriptions_for_admin($post->ID);
+        $country_option_groups = self::item_option_groups_for_admin($post->ID);
+        $prices = self::item_prices_for_admin($post->ID);
+        $price_modes = self::item_price_modes_for_admin($post->ID);
+        $disabled_countries = self::item_disabled_countries($post->ID);
+        $option_panel_enabled = self::item_option_panel_enabled($post->ID);
+        $image_url = get_post_meta($post->ID, '_ssm_item_image_url', true);
+        $order = get_post_meta($post->ID, '_ssm_item_order', true);
+        $categories = self::get_categories();
+        ?>
+        <div class="ssm-admin-grid">
+            <label>
+                <span><?php esc_html_e('Category', 'bp-menu'); ?></span>
+                <select name="ssm_item_category">
+                    <option value="0"><?php esc_html_e('Choose category', 'bp-menu'); ?></option>
+                    <?php foreach ($categories as $category) : ?>
+                        <option value="<?php echo esc_attr($category->ID); ?>" <?php selected($category_id, $category->ID); ?>><?php echo esc_html($category->post_title); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <label>
+                <span><?php esc_html_e('Display Order', 'bp-menu'); ?></span>
+                <input type="number" name="ssm_item_order" value="<?php echo esc_attr($order === '' ? 0 : $order); ?>">
+            </label>
+            <label class="ssm-admin-wide">
+                <span><?php esc_html_e('Shared Description', 'bp-menu'); ?></span>
+                <textarea name="ssm_item_description" rows="4"><?php echo esc_textarea($description); ?></textarea>
+                <small><?php esc_html_e('Default item description used by every country unless a country-specific description below is filled.', 'bp-menu'); ?></small>
+            </label>
+            <div class="ssm-admin-wide">
+                <span class="ssm-admin-section-title"><?php esc_html_e('Country Item Descriptions', 'bp-menu'); ?></span>
+                <div class="ssm-country-description-grid">
+                    <?php foreach (self::countries() as $country_key => $country_data) : ?>
+                        <label>
+                            <span><?php echo esc_html($country_data['label']); ?></span>
+                            <textarea name="ssm_item_descriptions[<?php echo esc_attr($country_key); ?>]" rows="3" placeholder="<?php esc_attr_e('Leave blank to use shared item description', 'bp-menu'); ?>"><?php echo esc_textarea($country_descriptions[$country_key] ?? ''); ?></textarea>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <div class="ssm-admin-wide">
+                <span class="ssm-admin-section-title"><?php esc_html_e('Country Options Panel Columns', 'bp-menu'); ?></span>
+                <label class="ssm-inline-check">
+                    <input type="hidden" name="ssm_option_panel_enabled_present" value="1">
+                    <input type="checkbox" name="ssm_option_panel_enabled" value="1" <?php checked($option_panel_enabled); ?>>
+                    <span><?php esc_html_e('Enable Boxes Layout for this menu item', 'bp-menu'); ?></span>
+                </label>
+                <small><?php esc_html_e('When enabled, this item displays as a wide 3-column boxes panel like Pickl options. Items are one per line and can be different per country.', 'bp-menu'); ?></small>
+                <div class="ssm-country-options-grid">
+                    <?php foreach (self::countries() as $country_key => $country_data) : ?>
+                        <?php $groups = $country_option_groups[$country_key] ?? self::empty_option_groups(); ?>
+                        <div class="ssm-country-options-card">
+                            <strong><?php echo esc_html($country_data['label']); ?></strong>
+                            <div class="ssm-option-edit-grid">
+                                <?php for ($group_index = 0; $group_index < 3; $group_index++) : ?>
+                                    <?php $group = $groups[$group_index] ?? array('label' => '', 'items' => array()); ?>
+                                    <label>
+                                        <span><?php printf(esc_html__('Column %d Label', 'bp-menu'), $group_index + 1); ?></span>
+                                        <input type="text" name="ssm_option_panel_groups[<?php echo esc_attr($country_key); ?>][<?php echo esc_attr($group_index); ?>][label]" value="<?php echo esc_attr($group['label'] ?? ''); ?>" placeholder="Sauces">
+                                        <textarea name="ssm_option_panel_groups[<?php echo esc_attr($country_key); ?>][<?php echo esc_attr($group_index); ?>][items]" rows="5" placeholder="Good Good&#10;Ranch&#10;BBQ"><?php echo esc_textarea(implode("\n", $group['items'] ?? array())); ?></textarea>
+                                    </label>
+                                <?php endfor; ?>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <div class="ssm-admin-wide ssm-admin-country-prices ssm-price-mode-wrap">
+                <span><?php esc_html_e('Country Prices', 'bp-menu'); ?></span>
+                <div class="ssm-admin-price-grid">
+                    <?php foreach (self::countries() as $country_key => $country_data) : ?>
+                        <?php
+                        $raw_price = (string) ($prices[$country_key] ?? '');
+                        $price_parts = self::split_tier_price($raw_price);
+                        $price_mode = $price_modes[$country_key] ?? 'single';
+                        $tier_labels = self::price_mode_tier_labels($price_mode);
+                        ?>
+                        <label class="ssm-country-price-card<?php echo $price_mode === 'single' ? ' ssm-show-single-price' : ''; ?>">
+                            <span><?php echo esc_html($country_data['label'] . ' (' . $country_data['currency'] . ')'); ?></span>
+                            <select name="ssm_item_price_modes[<?php echo esc_attr($country_key); ?>]" data-ssm-country-price-mode>
+                                <?php foreach (self::price_mode_options() as $mode_key => $mode_label) : ?>
+                                    <option value="<?php echo esc_attr($mode_key); ?>" <?php selected($price_mode, $mode_key); ?>><?php echo esc_html($mode_label); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <input class="ssm-price-single-field" type="text" name="ssm_item_single_prices[<?php echo esc_attr($country_key); ?>]" value="<?php echo esc_attr($raw_price); ?>" placeholder="30">
+                            <div class="ssm-tier-price-fields">
+                                <label>
+                                    <span class="ssm-tier-first-label"><?php echo esc_html($tier_labels[0]); ?></span>
+                                    <input type="text" name="ssm_item_tier_prices[<?php echo esc_attr($country_key); ?>][first]" value="<?php echo esc_attr($price_parts[0] ?? ''); ?>" placeholder="999">
+                                </label>
+                                <label>
+                                    <span class="ssm-tier-second-label"><?php echo esc_html($tier_labels[1]); ?></span>
+                                    <input type="text" name="ssm_item_tier_prices[<?php echo esc_attr($country_key); ?>][second]" value="<?php echo esc_attr($price_parts[1] ?? ''); ?>" placeholder="1299">
+                                </label>
+                            </div>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+                <small><?php esc_html_e('Single Price shows one amount. Solo/Combo, Single/Double, and Reg/Mega show two separate price boxes and print those labels on the frontend.', 'bp-menu'); ?></small>
+            </div>
+            <div class="ssm-admin-wide ssm-admin-country-visibility">
+                <span><?php esc_html_e('Hide Item on Country Menus', 'bp-menu'); ?></span>
+                <input type="hidden" name="ssm_disabled_countries_present" value="1">
+                <div class="ssm-country-toggle-grid">
+                    <?php foreach (self::countries() as $country_key => $country_data) : ?>
+                        <label>
+                            <input type="checkbox" name="ssm_disabled_countries[]" value="<?php echo esc_attr($country_key); ?>" <?php checked(in_array($country_key, $disabled_countries, true)); ?>>
+                            <span><?php echo esc_html($country_data['label']); ?></span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+                <small><?php esc_html_e('Tick a country to remove this item from that country menu only.', 'bp-menu'); ?></small>
+            </div>
+            <label class="ssm-admin-wide">
+                <span><?php esc_html_e('Image URL Fallback', 'bp-menu'); ?></span>
+                <input type="url" name="ssm_item_image_url" value="<?php echo esc_url($image_url); ?>" placeholder="https://example.com/product.jpg">
+                <small><?php esc_html_e('Best performance: set a Featured Image from your Media Library. This URL is only a fallback.', 'bp-menu'); ?></small>
+            </label>
+        </div>
+        <?php
+    }
+
+    public static function save_category_meta($post_id) {
+        if (!self::can_save($post_id, 'ssm_category_nonce', 'ssm_save_category_meta')) {
+            return;
+        }
+
+        if (array_key_exists('ssm_category_icon', $_POST)) {
+            update_post_meta($post_id, '_ssm_category_icon', sanitize_key(wp_unslash($_POST['ssm_category_icon'])));
+        }
+
+        if (array_key_exists('ssm_category_note', $_POST)) {
+            update_post_meta($post_id, '_ssm_category_note', sanitize_textarea_field(wp_unslash($_POST['ssm_category_note'])));
+        }
+
+        if (array_key_exists('ssm_category_order', $_POST)) {
+            update_post_meta($post_id, '_ssm_category_order', (int) $_POST['ssm_category_order']);
+        }
+
+        $raw_country_notes = isset($_POST['ssm_category_notes']) && is_array($_POST['ssm_category_notes']) ? wp_unslash($_POST['ssm_category_notes']) : array();
+        $country_notes = self::category_notes_for_admin($post_id);
+        foreach (self::countries() as $country_key => $country_data) {
+            if (array_key_exists($country_key, $raw_country_notes)) {
+                $country_notes[$country_key] = sanitize_textarea_field($raw_country_notes[$country_key]);
+            }
+        }
+        update_post_meta($post_id, '_ssm_category_notes', $country_notes);
+
+        $order_was_changed = isset($_POST['ssm_category_item_order_dirty']) && (string) wp_unslash($_POST['ssm_category_item_order_dirty']) === '1';
+        if ($order_was_changed && isset($_POST['ssm_category_item_order']) && is_array($_POST['ssm_category_item_order'])) {
+            $item_ids = array_map('absint', wp_unslash($_POST['ssm_category_item_order']));
+            $position = 10;
+
+            foreach ($item_ids as $item_id) {
+                if (!$item_id || get_post_type($item_id) !== self::ITEM_POST_TYPE) {
+                    continue;
+                }
+
+                $item_category_id = (int) get_post_meta($item_id, '_ssm_item_category', true);
+                if ($item_category_id !== (int) $post_id) {
+                    continue;
+                }
+
+                update_post_meta($item_id, '_ssm_item_order', $position);
+                $position += 10;
+            }
+        }
+    }
+
+    public static function save_item_meta($post_id) {
+        if (!self::can_save($post_id, 'ssm_item_nonce', 'ssm_save_item_meta')) {
+            return;
+        }
+
+        if (array_key_exists('ssm_item_category', $_POST)) {
+            update_post_meta($post_id, '_ssm_item_category', (int) $_POST['ssm_item_category']);
+        }
+
+        if (array_key_exists('ssm_item_description', $_POST)) {
+            update_post_meta($post_id, '_ssm_item_description', sanitize_textarea_field(wp_unslash($_POST['ssm_item_description'])));
+        }
+
+        $prices = self::item_prices_for_admin($post_id);
+        $price_modes = self::item_price_modes_for_admin($post_id);
+        $descriptions = self::item_descriptions_for_admin($post_id);
+        $option_groups = self::item_option_groups_for_admin($post_id);
+        $posted_single_prices = isset($_POST['ssm_item_single_prices']) && is_array($_POST['ssm_item_single_prices']) ? wp_unslash($_POST['ssm_item_single_prices']) : array();
+        $posted_tier_prices = isset($_POST['ssm_item_tier_prices']) && is_array($_POST['ssm_item_tier_prices']) ? wp_unslash($_POST['ssm_item_tier_prices']) : array();
+        $posted_price_modes = isset($_POST['ssm_item_price_modes']) && is_array($_POST['ssm_item_price_modes']) ? wp_unslash($_POST['ssm_item_price_modes']) : array();
+        $posted_descriptions = isset($_POST['ssm_item_descriptions']) && is_array($_POST['ssm_item_descriptions']) ? wp_unslash($_POST['ssm_item_descriptions']) : array();
+        $posted_option_groups = isset($_POST['ssm_option_panel_groups']) && is_array($_POST['ssm_option_panel_groups']) ? wp_unslash($_POST['ssm_option_panel_groups']) : array();
+        foreach (self::countries() as $country_key => $country_data) {
+            if (array_key_exists($country_key, $posted_price_modes)) {
+                $price_mode = sanitize_key($posted_price_modes[$country_key]);
+                if (!isset(self::price_mode_options()[$price_mode])) {
+                    $price_mode = 'single';
+                }
+                $price_modes[$country_key] = $price_mode;
+            }
+
+            if (array_key_exists($country_key, $posted_descriptions)) {
+                $descriptions[$country_key] = sanitize_textarea_field($posted_descriptions[$country_key]);
+            }
+
+            if (array_key_exists($country_key, $posted_option_groups)) {
+                $option_groups[$country_key] = self::sanitize_option_groups($posted_option_groups[$country_key]);
+            }
+
+            $price_mode = $price_modes[$country_key] ?? 'single';
+            if ($price_mode === 'single') {
+                if (array_key_exists($country_key, $posted_single_prices)) {
+                    $prices[$country_key] = sanitize_text_field($posted_single_prices[$country_key]);
+                }
+                continue;
+            }
+
+            if (array_key_exists($country_key, $posted_tier_prices)) {
+                $tier_prices = is_array($posted_tier_prices[$country_key]) ? $posted_tier_prices[$country_key] : array();
+                $first_price = sanitize_text_field($tier_prices['first'] ?? '');
+                $second_price = sanitize_text_field($tier_prices['second'] ?? '');
+                $prices[$country_key] = trim($first_price) !== '' && trim($second_price) !== '' ? $first_price . ' | ' . $second_price : trim($first_price . $second_price);
+            }
+        }
+
+        update_post_meta($post_id, '_ssm_item_price_modes', $price_modes);
+        update_post_meta($post_id, '_ssm_item_price_mode', $price_modes['uae'] ?? 'single');
+        update_post_meta($post_id, '_ssm_item_descriptions', $descriptions);
+        update_post_meta($post_id, '_ssm_option_panel_groups', $option_groups);
+        update_post_meta($post_id, '_ssm_item_prices', $prices);
+        update_post_meta($post_id, '_ssm_item_price', $prices['uae'] ?? '');
+        if (array_key_exists('ssm_option_panel_enabled_present', $_POST)) {
+            update_post_meta($post_id, '_ssm_option_panel_enabled', !empty($_POST['ssm_option_panel_enabled']) ? '1' : '0');
+        }
+
+        if (array_key_exists('ssm_disabled_countries_present', $_POST)) {
+            $raw_disabled = isset($_POST['ssm_disabled_countries']) && is_array($_POST['ssm_disabled_countries']) ? wp_unslash($_POST['ssm_disabled_countries']) : array();
+            $disabled = array();
+
+            foreach ($raw_disabled as $country_key) {
+                $country_key = sanitize_key($country_key);
+                if (isset(self::countries()[$country_key]) && !in_array($country_key, $disabled, true)) {
+                    $disabled[] = $country_key;
+                }
+            }
+
+            update_post_meta($post_id, '_ssm_disabled_countries', $disabled);
+        }
+
+        if (array_key_exists('ssm_item_image_url', $_POST)) {
+            update_post_meta($post_id, '_ssm_item_image_url', esc_url_raw(wp_unslash($_POST['ssm_item_image_url'])));
+        }
+
+        if (array_key_exists('ssm_item_order', $_POST)) {
+            update_post_meta($post_id, '_ssm_item_order', (int) $_POST['ssm_item_order']);
+        }
+    }
+
+    private static function can_save($post_id, $nonce_name, $nonce_action) {
+        if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) {
+            return false;
+        }
+
+        if (wp_is_post_autosave($post_id) || wp_is_post_revision($post_id)) {
+            return false;
+        }
+
+        if (!isset($_POST[$nonce_name]) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST[$nonce_name])), $nonce_action)) {
+            return false;
+        }
+
+        return current_user_can('edit_post', $post_id);
+    }
+
+    private static function asset_version($relative_path) {
+        $file = plugin_dir_path(__FILE__) . ltrim((string) $relative_path, '/\\');
+        return is_file($file) ? (string) filemtime($file) : self::VERSION;
+    }
+
+    private static function countries() {
+        $default = array(
+            'uae' => array('label' => 'UAE', 'currency' => 'AED'),
+            'pakistan' => array('label' => 'Pakistan', 'currency' => 'PKR'),
+            'qatar' => array('label' => 'Qatar', 'currency' => 'QAR'),
+            'oman' => array('label' => 'Oman', 'currency' => 'OMR'),
+        );
+        // SCALABILITY: the market list is filterable so a new market needs NO
+        // plugin edit. The Bonbird theme supplies the live list from its market
+        // registry (see inc/_menu-markets.php); adding a market there — key,
+        // label, currency — flows straight into the shortcodes and the admin
+        // price columns. Falls back to $default if no filter is attached.
+        $countries = apply_filters('bp_menu_countries', $default);
+        return is_array($countries) && $countries ? $countries : $default;
+    }
+
+    private static function normalize_country($country) {
+        $country = sanitize_key((string) $country);
+        return isset(self::countries()[$country]) ? $country : 'uae';
+    }
+
+    private static function category_notes_for_admin($post_id) {
+        $notes = get_post_meta($post_id, '_ssm_category_notes', true);
+        if (!is_array($notes)) {
+            $notes = array();
+        }
+
+        foreach (self::countries() as $country_key => $country_data) {
+            if (!array_key_exists($country_key, $notes)) {
+                $notes[$country_key] = '';
+            }
+        }
+
+        return $notes;
+    }
+
+    private static function category_note_for_country($category_id, $country) {
+        $country = self::normalize_country($country);
+        $notes = self::category_notes_for_admin($category_id);
+        $country_note = trim((string) ($notes[$country] ?? ''));
+
+        if ($country_note !== '') {
+            return $country_note;
+        }
+
+        return get_post_meta($category_id, '_ssm_category_note', true);
+    }
+
+    private static function item_prices_for_admin($post_id) {
+        $prices = get_post_meta($post_id, '_ssm_item_prices', true);
+        if (!is_array($prices)) {
+            $prices = array();
+        }
+
+        $legacy_price = get_post_meta($post_id, '_ssm_item_price', true);
+        if ($legacy_price !== '' && !isset($prices['uae'])) {
+            $prices['uae'] = $legacy_price;
+        }
+
+        foreach (self::countries() as $country_key => $country_data) {
+            if (!isset($prices[$country_key])) {
+                $prices[$country_key] = '';
+            }
+        }
+
+        return $prices;
+    }
+
+    private static function item_descriptions_for_admin($post_id) {
+        $descriptions = get_post_meta($post_id, '_ssm_item_descriptions', true);
+        if (!is_array($descriptions)) {
+            $descriptions = array();
+        }
+
+        foreach (self::countries() as $country_key => $country_data) {
+            if (!array_key_exists($country_key, $descriptions)) {
+                $descriptions[$country_key] = '';
+            }
+        }
+
+        return $descriptions;
+    }
+
+    private static function item_description_for_country($item, $country) {
+        $country = self::normalize_country($country);
+        $descriptions = self::item_descriptions_for_admin($item->ID);
+        $country_description = trim((string) ($descriptions[$country] ?? ''));
+
+        if ($country_description !== '') {
+            return $country_description;
+        }
+
+        return get_post_meta($item->ID, '_ssm_item_description', true);
+    }
+
+    private static function item_price_modes_for_admin($post_id) {
+        $modes = get_post_meta($post_id, '_ssm_item_price_modes', true);
+        if (!is_array($modes)) {
+            $modes = array();
+        }
+
+        $legacy_mode = get_post_meta($post_id, '_ssm_item_price_mode', true);
+        foreach (self::countries() as $country_key => $country_data) {
+            if (!isset($modes[$country_key]) || !isset(self::price_mode_options()[$modes[$country_key]])) {
+                $modes[$country_key] = isset(self::price_mode_options()[$legacy_mode]) ? $legacy_mode : self::legacy_price_mode_for_item($post_id, $country_key);
+            }
+        }
+
+        return $modes;
+    }
+
+    private static function item_option_groups_for_admin($post_id) {
+        $groups = get_post_meta($post_id, '_ssm_option_panel_groups', true);
+        if (!is_array($groups)) {
+            $groups = array();
+        }
+
+        foreach (self::countries() as $country_key => $country_data) {
+            $groups[$country_key] = self::normalize_option_groups($groups[$country_key] ?? array());
+        }
+
+        return $groups;
+    }
+
+    private static function empty_option_groups() {
+        return array(
+            array('label' => '', 'items' => array()),
+            array('label' => '', 'items' => array()),
+            array('label' => '', 'items' => array()),
+        );
+    }
+
+    private static function sanitize_option_groups($raw_groups) {
+        if (!is_array($raw_groups)) {
+            return self::empty_option_groups();
+        }
+
+        $groups = array();
+        for ($index = 0; $index < 3; $index++) {
+            $raw_group = isset($raw_groups[$index]) && is_array($raw_groups[$index]) ? $raw_groups[$index] : array();
+            $items_text = sanitize_textarea_field($raw_group['items'] ?? '');
+            $items = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $items_text))));
+            $groups[] = array(
+                'label' => sanitize_text_field($raw_group['label'] ?? ''),
+                'items' => $items,
+            );
+        }
+
+        return $groups;
+    }
+
+    private static function normalize_option_groups($raw_groups) {
+        if (!is_array($raw_groups)) {
+            return self::empty_option_groups();
+        }
+
+        $groups = array();
+        for ($index = 0; $index < 3; $index++) {
+            $raw_group = isset($raw_groups[$index]) && is_array($raw_groups[$index]) ? $raw_groups[$index] : array();
+            $items = $raw_group['items'] ?? array();
+            if (!is_array($items)) {
+                $items = preg_split('/\r\n|\r|\n/', (string) $items);
+            }
+            $groups[] = array(
+                'label' => sanitize_text_field($raw_group['label'] ?? ''),
+                'items' => array_values(array_filter(array_map('trim', $items))),
+            );
+        }
+
+        return $groups;
+    }
+
+    private static function item_option_panel_enabled($post_id) {
+        return get_post_meta($post_id, '_ssm_option_panel_enabled', true) === '1';
+    }
+
+    private static function option_panel_groups_for_country($item, $country) {
+        $country = self::normalize_country($country);
+        $all_groups = self::item_option_groups_for_admin($item->ID);
+        $groups = self::filled_option_groups($all_groups[$country] ?? array());
+
+        if (!empty($groups)) {
+            return $groups;
+        }
+
+        return array();
+    }
+
+    private static function filled_option_groups($groups) {
+        $groups = self::normalize_option_groups($groups);
+
+        return array_values(array_filter($groups, function ($group) {
+            return trim((string) ($group['label'] ?? '')) !== '' || !empty($group['items']);
+        }));
+    }
+
+    private static function price_mode_options() {
+        return array(
+            'single' => __('Single Price', 'bp-menu'),
+            'solo_combo' => __('Solo / Combo', 'bp-menu'),
+            'single_double' => __('Single / Double', 'bp-menu'),
+            'reg_mega' => __('Reg / Mega', 'bp-menu'),
+        );
+    }
+
+    private static function price_mode_tier_labels($mode) {
+        if ($mode === 'single_double') {
+            return array('Single', 'Double');
+        }
+
+        if ($mode === 'reg_mega') {
+            return array('Reg', 'Mega');
+        }
+
+        return array('Solo', 'Combo');
+    }
+
+    private static function item_price_mode($post_id, $country = null) {
+        if ($country !== null) {
+            $country = self::normalize_country($country);
+            $modes = self::item_price_modes_for_admin($post_id);
+            if (isset(self::price_mode_options()[$modes[$country] ?? ''])) {
+                return $modes[$country];
+            }
+        }
+
+        $mode = get_post_meta($post_id, '_ssm_item_price_mode', true);
+        if (isset(self::price_mode_options()[$mode])) {
+            return $mode;
+        }
+
+        $prices = self::item_prices_for_admin($post_id);
+        foreach ($prices as $price) {
+            if (self::split_tier_price($price)) {
+                return 'single_double';
+            }
+        }
+
+        return 'single';
+    }
+
+    private static function legacy_price_mode_for_item($post_id, $country = 'uae') {
+        $category_id = (int) get_post_meta($post_id, '_ssm_item_category', true);
+        $category = $category_id ? get_post($category_id) : null;
+        $category_key = $category ? self::normalize_menu_key($category->post_title) : '';
+
+        if (in_array($category_key, array('burgers', 'burgers & melts', 'wraps', 'bon wraps'), true)) {
+            return 'solo_combo';
+        }
+
+        if ($category_key === 'rice bowls') {
+            return 'solo_combo';
+        }
+
+        return 'single_double';
+    }
+
+    private static function split_tier_price($price) {
+        if (preg_match('/^\s*(.+?)\s*(?:\||\/)\s*(.+?)\s*$/', (string) $price, $matches)) {
+            return array(trim($matches[1]), trim($matches[2]));
+        }
+
+        return false;
+    }
+
+    private static function item_price_for_country($item, $country) {
+        $country = self::normalize_country($country);
+        $prices = self::item_prices_for_admin($item->ID);
+
+        return $prices[$country] ?? '';
+    }
+
+    private static function item_disabled_countries($post_id) {
+        $disabled = get_post_meta($post_id, '_ssm_disabled_countries', true);
+
+        if (!is_array($disabled)) {
+            return array();
+        }
+
+        return array_values(array_intersect(array_map('sanitize_key', $disabled), array_keys(self::countries())));
+    }
+
+    private static function item_enabled_for_country($post_id, $country) {
+        $country = self::normalize_country($country);
+        return !in_array($country, self::item_disabled_countries($post_id), true);
+    }
+
+    public static function render_shortcode($atts) {
+        $atts = shortcode_atts(array(
+            'show_category_notes' => 'true',
+            'compact' => 'false',
+            'country' => 'uae',
+        ), $atts, 'bp_menu');
+        $country = self::normalize_country($atts['country']);
+
+        $categories = self::get_categories();
+        $items_by_category = self::get_items_grouped_by_category();
+        list($categories, $items_by_category) = self::dedupe_render_data($categories, $items_by_category);
+        $visible_categories = array();
+
+        foreach ($categories as $category) {
+            $items = array_values(array_filter($items_by_category[$category->ID] ?? array(), function ($item) use ($country) {
+                return self::item_enabled_for_country($item->ID, $country);
+            }));
+
+            if (!empty($items)) {
+                $items_by_category[$category->ID] = $items;
+                $visible_categories[] = $category;
+            }
+        }
+
+        $categories = $visible_categories;
+
+        wp_enqueue_style('bp-menu-frontend', plugins_url('assets/css/frontend.css', __FILE__), array(), self::asset_version('assets/css/frontend.css'));
+        if (count($categories) > 1) {
+            wp_enqueue_script('bp-menu-frontend', plugins_url('assets/js/frontend.js', __FILE__), array(), self::asset_version('assets/js/frontend.js'), true);
+        }
+
+        $classes = 'ssm-menu';
+        if (filter_var($atts['compact'], FILTER_VALIDATE_BOOLEAN)) {
+            $classes .= ' ssm-menu-compact';
+        }
+
+        ob_start();
+        ?>
+        <div class="<?php echo esc_attr($classes); ?>" data-ssm-country="<?php echo esc_attr($country); ?>">
+            <?php echo self::render_banner($country); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+            <div class="ssm-shell">
+                <?php if (!empty($categories)) : ?>
+                    <aside class="ssm-category-rail" aria-label="<?php esc_attr_e('Menu categories', 'bp-menu'); ?>">
+                        <button class="ssm-cat-arrow" type="button" data-ssm-scroll="-1" aria-label="<?php esc_attr_e('Previous categories', 'bp-menu'); ?>">&lsaquo;</button>
+                        <ul class="ssm-cat-list">
+                            <?php foreach ($categories as $index => $category) : ?>
+                                <?php
+                                $icon = get_post_meta($category->ID, '_ssm_category_icon', true) ?: 'bone';
+                                $section_id = 'ssm-category-' . $category->ID;
+                                $category_label = self::display_category_title($category->post_title, $country);
+                                ?>
+                                <li>
+                                    <a class="ssm-cat-link <?php echo $index === 0 ? 'active' : ''; ?>" href="#<?php echo esc_attr($section_id); ?>" aria-label="<?php echo esc_attr($category_label); ?>">
+                                        <span class="ssm-cat-icon"><?php echo self::icon_svg($icon); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
+                                        <span class="ssm-cat-label"><?php echo esc_html($category_label); ?></span>
+                                    </a>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                        <button class="ssm-cat-arrow" type="button" data-ssm-scroll="1" aria-label="<?php esc_attr_e('Next categories', 'bp-menu'); ?>">&rsaquo;</button>
+                    </aside>
+                <?php endif; ?>
+
+                <div class="ssm-content">
+                    <?php if (empty($categories)) : ?>
+                        <p class="ssm-empty"><?php esc_html_e('No menu categories found. Add categories and menu items in the WordPress dashboard.', 'bp-menu'); ?></p>
+                    <?php endif; ?>
+
+                    <?php foreach ($categories as $category_index => $category) : ?>
+                        <?php
+                        $items = $items_by_category[$category->ID] ?? array();
+                        $note = self::category_note_for_country($category->ID, $country);
+                        ?>
+                        <?php if (empty($items)) : ?>
+                            <?php continue; ?>
+                        <?php endif; ?>
+                        <section class="ssm-category-section" id="ssm-category-<?php echo esc_attr($category->ID); ?>">
+                            <h2 class="ssm-section-title"><?php echo esc_html(self::display_category_title($category->post_title, $country)); ?></h2>
+                            <?php if ($note && filter_var($atts['show_category_notes'], FILTER_VALIDATE_BOOLEAN)) : ?>
+                                <p class="ssm-section-note"><?php echo esc_html($note); ?></p>
+                            <?php endif; ?>
+                            <div class="ssm-items-grid">
+                                <?php foreach ($items as $item) : ?>
+                                    <?php echo self::render_card($item, $country); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+                                <?php endforeach; ?>
+                            </div>
+                        </section>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+
+    private static function render_banner($country) {
+        $image_url = self::banner_url($country);
+
+        if (!$image_url) {
+            return '';
+        }
+
+        ob_start();
+        ?>
+        <div class="ssm-menu-banner" aria-hidden="true">
+            <div class="ssm-menu-banner-inner">
+                <img src="<?php echo esc_url($image_url); ?>" alt="" loading="lazy" decoding="async">
+            </div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+
+    private static function banner_url($country = 'uae') {
+        $country = self::normalize_country($country);
+        $banner_urls = self::banner_urls_for_admin();
+
+        if (!empty($banner_urls[$country])) {
+            return esc_url_raw($banner_urls[$country]);
+        }
+
+        return esc_url_raw($banner_urls['uae'] ?? self::asset_image_url('bonbird-menu-banner.jpg'));
+    }
+
+    private static function banner_urls_for_admin() {
+        $saved = get_option('bp_menu_banner_urls', array());
+        $saved = is_array($saved) ? $saved : array();
+        $legacy = trim((string) get_option('bp_menu_banner_url', ''));
+        $default = $legacy !== '' ? $legacy : self::asset_image_url('bonbird-menu-banner.jpg');
+        $banner_urls = array();
+
+        foreach (self::countries() as $country_key => $country_data) {
+            $banner_urls[$country_key] = esc_url_raw($saved[$country_key] ?? $default);
+        }
+
+        return $banner_urls;
+    }
+
+    private static function default_flavour_guide() {
+        return array(
+            'disabled' => false,
+            'heading' => __('Select your flavour', 'bp-menu'),
+            'note' => __('Choose one flavour: Plain Jane, Chicken Salt, Lemon Pepper, Garlic Parm, Jamaican Tang, Medium Spice, Hot, or XXX Hot.', 'bp-menu'),
+            'boxes' => array(
+                'Plain Jane',
+                'Lemon Pepper',
+                'Chicken Salt',
+                'Special',
+                'Jalapeno',
+                'Medium Spice',
+                'XXX Hot',
+                'Hot',
+                '',
+            ),
+        );
+    }
+
+    private static function normalize_flavour_guide($guide) {
+        $default = self::default_flavour_guide();
+        $guide = is_array($guide) ? $guide : array();
+        $boxes = isset($guide['boxes']) && is_array($guide['boxes']) ? $guide['boxes'] : array();
+        $normalized_boxes = array();
+
+        for ($box_index = 0; $box_index < 9; $box_index++) {
+            $normalized_boxes[$box_index] = array_key_exists($box_index, $boxes) ? (string) $boxes[$box_index] : (string) ($default['boxes'][$box_index] ?? '');
+        }
+
+        return array(
+            'disabled' => !empty($guide['disabled']),
+            'heading' => trim((string) ($guide['heading'] ?? '')) !== '' ? (string) $guide['heading'] : $default['heading'],
+            'note' => array_key_exists('note', $guide) ? (string) $guide['note'] : $default['note'],
+            'boxes' => $normalized_boxes,
+        );
+    }
+
+    private static function flavour_guides_for_admin() {
+        $saved = get_option('bp_menu_flavour_guides', array());
+        $saved = is_array($saved) ? $saved : array();
+        $guides = array();
+
+        foreach (self::countries() as $country_key => $country_data) {
+            $guides[$country_key] = self::normalize_flavour_guide($saved[$country_key] ?? array());
+        }
+
+        return $guides;
+    }
+
+    private static function flavour_guide_for_country($country) {
+        $country = self::normalize_country($country);
+        $guides = self::flavour_guides_for_admin();
+
+        return $guides[$country] ?? self::default_flavour_guide();
+    }
+
+    private static function render_flavour_guide($country = 'uae') {
+        $country = self::normalize_country($country);
+        $guide = self::flavour_guide_for_country($country);
+
+        if (!empty($guide['disabled'])) {
+            return '';
+        }
+
+        $box_classes = array('plain', 'lemon', 'chicken', 'special', 'jalapeno', 'medium', 'xxx', 'hot', 'empty');
+
+        ob_start();
+        ?>
+        <section class="ssm-flavour-guide" aria-label="<?php esc_attr_e('Flavour guide', 'bp-menu'); ?>">
+            <div class="ssm-flavour-heading"><?php echo esc_html($guide['heading']); ?></div>
+            <div class="flavor-board">
+                <?php foreach ($box_classes as $box_index => $box_class) : ?>
+                    <?php $box_text = (string) ($guide['boxes'][$box_index] ?? ''); ?>
+                    <div class="box <?php echo esc_attr($box_class); ?>"<?php echo $box_text === '' ? ' aria-hidden="true"' : ''; ?>><?php echo esc_html($box_text); ?></div>
+                <?php endforeach; ?>
+            </div>
+            <?php if (trim((string) $guide['note']) !== '') : ?>
+                <p class="ssm-flavour-note"><?php echo esc_html($guide['note']); ?></p>
+            <?php endif; ?>
+        </section>
+        <?php
+        return ob_get_clean();
+    }
+
+    private static function render_card($item, $country = 'uae') {
+        $description = self::item_description_for_country($item, $country);
+        $price = self::display_price(self::item_price_for_country($item, $country), $item, $country);
+        $image = self::card_image($item);
+        $title = self::display_item_title_case($item->post_title);
+
+        if (self::item_option_panel_enabled($item->ID)) {
+            return self::render_option_panel($item, $title, $description, $price, $country);
+        }
+
+        $card_classes = 'ssm-card';
+        if (!$image) {
+            $card_classes .= ' ssm-card-no-image';
+        }
+
+        ob_start();
+        ?>
+        <article class="<?php echo esc_attr($card_classes); ?>">
+            <?php if ($image) : ?>
+                <div class="ssm-card-image"><?php echo $image; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></div>
+            <?php endif; ?>
+            <div class="ssm-card-body">
+                <h3 class="ssm-card-title"><?php echo esc_html($title); ?></h3>
+                <?php if ($description) : ?>
+                    <p class="ssm-card-desc"><?php echo esc_html($description); ?></p>
+                <?php endif; ?>
+                <?php if ($price) : ?>
+                    <div class="ssm-prices"><?php echo wp_kses_post($price); ?></div>
+                <?php endif; ?>
+            </div>
+        </article>
+        <?php
+        return ob_get_clean();
+    }
+
+    private static function render_option_panel($item, $title, $description, $price, $country) {
+        $groups = self::option_panel_groups_for_country($item, $country);
+        if (empty($groups) && trim((string) $description) !== '') {
+            $groups = array(
+                array(
+                    'label' => '',
+                    'items' => array_filter(array_map('trim', preg_split('/\r\n|\r|\n|,/', (string) $description))),
+                ),
+            );
+        }
+
+        ob_start();
+        ?>
+        <article class="ssm-card ssm-option-panel">
+            <div class="ssm-option-panel-head">
+                <h3 class="ssm-option-panel-title"><?php echo esc_html($title); ?></h3>
+                <?php if ($price) : ?>
+                    <div class="ssm-option-panel-price"><?php echo wp_kses_post($price); ?></div>
+                <?php endif; ?>
+            </div>
+            <?php if (!empty($groups)) : ?>
+                <div class="ssm-option-panel-grid">
+                    <?php foreach ($groups as $group) : ?>
+                        <section class="ssm-option-col">
+                            <?php if (!empty($group['label'])) : ?>
+                                <h4 class="ssm-option-col-title"><?php echo esc_html($group['label']); ?></h4>
+                            <?php endif; ?>
+                            <?php if (!empty($group['items'])) : ?>
+                                <ul class="ssm-option-list">
+                                    <?php foreach ($group['items'] as $option) : ?>
+                                        <li><?php echo esc_html($option); ?></li>
+                                    <?php endforeach; ?>
+                                </ul>
+                            <?php endif; ?>
+                        </section>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        </article>
+        <?php
+        return ob_get_clean();
+    }
+
+    private static function display_price($price, $item = null, $country = 'uae') {
+        $price = trim((string) $price);
+        if ($price === '') {
+            return '';
+        }
+
+        $country = self::normalize_country($country);
+        $currency = self::countries()[$country]['currency'];
+
+        if (preg_match('/\b(AED|PKR|QAR|OMR)\b/i', $price) || !preg_match('/\d/', $price)) {
+            return $price;
+        }
+
+        $separator = strpos($price, '/') !== false ? ' / ' : ' | ';
+        $parts = preg_split('/\s*(?:\||\/)\s*/', $price);
+        if (count($parts) < 2) {
+            return esc_html(self::format_price_amount($price, $currency));
+        }
+
+        $labels = self::price_tier_labels($item, $country);
+        $formatted = array();
+        foreach ($parts as $index => $part) {
+            $part = trim($part);
+            if ($part === '') {
+                continue;
+            }
+
+            $label = $labels[$index] ?? '';
+            $formatted[] = sprintf(
+                '<span class="ssm-price-tier">%s<span class="ssm-price-amount">%s</span></span>',
+                $label ? '<span class="ssm-price-label">' . esc_html($label) . '</span>' : '',
+                esc_html(self::format_price_amount($part, $currency))
+            );
+        }
+
+        return implode('<span class="ssm-price-sep">' . esc_html(trim($separator)) . '</span>', $formatted);
+    }
+
+    private static function format_price_amount($amount, $currency) {
+        $amount = trim((string) $amount);
+        if ($amount === '' || preg_match('/\b' . preg_quote($currency, '/') . '\b/i', $amount)) {
+            return $amount;
+        }
+
+        return $amount . ' ' . $currency;
+    }
+
+    private static function price_tier_labels($item, $country) {
+        if (!$item) {
+            return array();
+        }
+
+        $country = self::normalize_country($country);
+        $modes = self::item_price_modes_for_admin($item->ID);
+        $mode = $modes[$country] ?? '';
+        if ($mode === 'solo_combo') {
+            return array('Solo', 'Combo');
+        }
+
+        if ($mode === 'single_double') {
+            return array('Single', 'Double');
+        }
+
+        if ($mode === 'reg_mega') {
+            return array('Reg', 'Mega');
+        }
+
+        $category_id = (int) get_post_meta($item->ID, '_ssm_item_category', true);
+        $category = $category_id ? get_post($category_id) : null;
+        $category_key = $category ? self::normalize_menu_key($category->post_title) : '';
+
+        if ($category_key === 'rice bowls') {
+            return array('Bone-In', 'Tenders');
+        }
+
+        if (in_array($category_key, array('burgers', 'burgers & melts'), true)) {
+            return array('Single', 'Meal');
+        }
+
+        if (in_array($category_key, array('wraps', 'bon wraps'), true)) {
+            return self::normalize_country($country) === 'oman' ? array('Bon Wrap', 'Snack-A-Wrap') : array('Single', 'Meal');
+        }
+
+        return array();
+    }
+
+    private static function display_item_title($title) {
+        return preg_replace('/^(\d+)\s*[-–—]\s*(Piece)$/i', '$1 $2', $title);
+    }
+
+    private static function display_category_title($title, $country) {
+        return $title;
+    }
+
+    private static function display_item_title_case($title) {
+        $title = self::display_item_title($title);
+        $title = trim((string) $title);
+
+        if ($title === '') {
+            return $title;
+        }
+
+        $title = strtolower($title);
+        $title = ucwords($title, " \t\r\n\f\v-'&/");
+
+        $replacements = array(
+            'Bbq' => 'BBQ',
+            "Ck'n" => "CK'N",
+            'Xxx' => 'XXX',
+            'Pcs' => 'pcs',
+            'Bone-in' => 'Bone-In',
+            'Snack-a-wrap' => 'Snack-A-Wrap',
+        );
+
+        return str_replace(array_keys($replacements), array_values($replacements), $title);
+    }
+
+    private static function card_image($item) {
+        // Alt = the dish name as shown on the card (20 Nov 2026: featured-image cards had blank or stale media-library alts).
+        $alt = self::display_item_title_case($item->post_title);
+
+        $image_url = get_post_meta($item->ID, '_ssm_item_image_url', true);
+        if ($image_url) {
+            return sprintf(
+                '<img class="ssm-card-img" src="%s" alt="%s" loading="lazy" decoding="async">',
+                esc_url($image_url),
+                esc_attr($alt)
+            );
+        }
+
+        $image_id = get_post_thumbnail_id($item->ID);
+        if ($image_id) {
+            return wp_get_attachment_image($image_id, 'medium_large', false, array(
+                'class' => 'ssm-card-img',
+                'alt' => $alt,
+                'loading' => 'lazy',
+                'decoding' => 'async',
+            ));
+        }
+
+        return '';
+    }
+
+    private static function get_categories() {
+        return get_posts(array(
+            'post_type' => self::CATEGORY_POST_TYPE,
+            'post_status' => 'publish',
+            'numberposts' => -1,
+            'meta_key' => '_ssm_category_order',
+            'orderby' => array('meta_value_num' => 'ASC', 'title' => 'ASC'),
+            'order' => 'ASC',
+            'no_found_rows' => true,
+            'update_post_meta_cache' => true,
+            'update_post_term_cache' => false,
+        ));
+    }
+
+    private static function get_items_for_category_admin($category_id) {
+        return get_posts(array(
+            'post_type' => self::ITEM_POST_TYPE,
+            'post_status' => array('publish', 'draft', 'pending', 'private'),
+            'numberposts' => -1,
+            'meta_key' => '_ssm_item_order',
+            'orderby' => array('meta_value_num' => 'ASC', 'title' => 'ASC'),
+            'order' => 'ASC',
+            'meta_query' => array(
+                array(
+                    'key' => '_ssm_item_category',
+                    'value' => (int) $category_id,
+                    'compare' => '=',
+                    'type' => 'NUMERIC',
+                ),
+            ),
+            'no_found_rows' => true,
+            'update_post_meta_cache' => true,
+            'update_post_term_cache' => false,
+        ));
+    }
+
+    private static function get_items_grouped_by_category() {
+        $items = get_posts(array(
+            'post_type' => self::ITEM_POST_TYPE,
+            'post_status' => 'publish',
+            'numberposts' => -1,
+            'meta_key' => '_ssm_item_order',
+            'orderby' => array('meta_value_num' => 'ASC', 'title' => 'ASC'),
+            'order' => 'ASC',
+            'no_found_rows' => true,
+            'update_post_meta_cache' => true,
+            'update_post_term_cache' => false,
+        ));
+
+        $grouped = array();
+        foreach ($items as $item) {
+            $category_id = (int) get_post_meta($item->ID, '_ssm_item_category', true);
+            if (!$category_id) {
+                continue;
+            }
+            if (!isset($grouped[$category_id])) {
+                $grouped[$category_id] = array();
+            }
+            $grouped[$category_id][] = $item;
+        }
+
+        return $grouped;
+    }
+
+    private static function dedupe_render_data($categories, $items_by_category) {
+        $unique_categories = array();
+        $canonical_ids = array();
+        $merged_items = array();
+
+        foreach ($categories as $category) {
+            $key = self::normalize_menu_key($category->post_title);
+
+            if (!isset($canonical_ids[$key])) {
+                $canonical_ids[$key] = $category->ID;
+                $unique_categories[] = $category;
+            }
+
+            $canonical_id = $canonical_ids[$key];
+            if (!isset($merged_items[$canonical_id])) {
+                $merged_items[$canonical_id] = array();
+            }
+
+            if (!empty($items_by_category[$category->ID])) {
+                $merged_items[$canonical_id] = array_merge($merged_items[$canonical_id], $items_by_category[$category->ID]);
+            }
+        }
+
+        foreach ($merged_items as $category_id => $items) {
+            $merged_items[$category_id] = self::unique_menu_items($items);
+        }
+
+        return array($unique_categories, $merged_items);
+    }
+
+    private static function unique_menu_items($items) {
+        $seen = array();
+        $unique = array();
+
+        foreach ($items as $item) {
+            $key = implode('|', array(
+                self::normalize_menu_key($item->post_title),
+                self::normalize_menu_key(get_post_meta($item->ID, '_ssm_item_price', true)),
+                self::normalize_menu_key(get_post_meta($item->ID, '_ssm_item_description', true)),
+            ));
+
+            if (isset($seen[$key])) {
+                continue;
+            }
+
+            $seen[$key] = true;
+            $unique[] = $item;
+        }
+
+        return $unique;
+    }
+
+    private static function normalize_menu_key($value) {
+        return strtolower(trim(preg_replace('/\s+/', ' ', wp_strip_all_tags((string) $value))));
+    }
+
+    private static function icon_options() {
+        return array(
+            'bone' => __('Bone-In', 'bp-menu'),
+            'tenders' => __('Tenders', 'bp-menu'),
+            'sandwich' => __('Sandwiches', 'bp-menu'),
+            'wrap' => __('Wraps', 'bp-menu'),
+            'snack' => __('Snack-A-Wraps', 'bp-menu'),
+            'rice' => __('Rice Bowls', 'bp-menu'),
+            'sides' => __('Sides & Drinks', 'bp-menu'),
+            'merch' => __('Merch', 'bp-menu'),
+        );
+    }
+
+    private static function icon_svg($icon) {
+        $icons = array(
+            'bone' => '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 34h20"></path><path d="M17 29a8 8 0 1 1 5-12 8 8 0 0 1 9 9"></path><path d="M47 35a8 8 0 1 1-5 12 8 8 0 0 1-9-9"></path></svg>',
+            'tenders' => '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M15 38c8-16 24-24 36-18"></path><path d="M17 44c12 5 29 0 36-14"></path><path d="M23 31l8 8"></path><path d="M34 24l9 8"></path></svg>',
+            'sandwich' => '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 29c2-11 12-18 24-17 10 1 17 7 18 17H12Z"></path><path d="M14 36h38"></path><path d="M18 44h30"></path><path d="M21 51h24"></path></svg>',
+            'wrap' => '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 12l28 8-7 33-24-7 3-34Z"></path><path d="M22 19l19 5"></path><path d="M20 34l17 5"></path><path d="M30 14l-6 35"></path></svg>',
+            'snack' => '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M20 16l24 7-5 25-22-6 3-26Z"></path><path d="M25 23l13 4"></path><path d="M23 33l13 4"></path></svg>',
+            'rice' => '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 34c2 13 12 20 18 20s16-7 18-20H14Z"></path><path d="M12 32h40"></path><path d="M22 24c2-5 7-7 10-3"></path><path d="M32 24c2-6 8-7 11-2"></path><path d="M26 14c4 2 6 5 5 9"></path></svg>',
+            'sides' => '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M20 26l3 30h18l3-30"></path><path d="M18 26h28"></path><path d="M24 25l-3-15"></path><path d="M31 25V8"></path><path d="M39 25l5-16"></path><path d="M25 36h14"></path></svg>',
+            'merch' => '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M23 14h18l8 8-7 8v22H22V30l-7-8 8-8Z"></path><path d="M27 14c1 5 4 8 5 8s4-3 5-8"></path></svg>',
+        );
+
+        return $icons[$icon] ?? $icons['bone'];
+    }
+
+    private static function seed_demo_data() {
+        $existing = get_posts(array(
+            'post_type' => array(self::CATEGORY_POST_TYPE, self::ITEM_POST_TYPE),
+            'post_status' => 'any',
+            'numberposts' => 1,
+            'no_found_rows' => true,
+        ));
+
+        if (!empty($existing)) {
+            update_option('ssm_demo_seeded', 1);
+            return false;
+        }
+
+        self::insert_demo_data();
+        update_option('ssm_demo_seeded', 1);
+        update_option('bp_menu_content_version', self::CONTENT_VERSION);
+        return true;
+    }
+
+    private static function insert_demo_data() {
+        $categories = array(
+            'bone_in' => array('Bone-In', 'bone', 10, 'On the bone and by the bucket.'),
+            'tenders' => array('Tenders', 'tenders', 20, 'Fresh fried chicken tenders, your way.'),
+            'just_chicken' => array('Just Chicken', 'tenders', 30, 'Fresh fried, hormone-free, antibiotic-free chicken. Nothing else.'),
+            'burgers' => array('Burgers', 'sandwich', 40, 'Fresh fried chicken burgers.'),
+            'melts' => array('The Melts', 'sandwich', 50, 'Fresh fried chicken melts.'),
+            'wraps' => array('Wraps', 'wrap', 60, 'Fresh fried chicken in toasty wraps.'),
+            'messy_bowls' => array('Messy Bowls', 'rice', 70, 'Our viral messy bowls are available for delivery.'),
+            'sides' => array('Sides', 'sides', 80, 'Make it something special with a little bit on the side.'),
+            'sauces' => array('Sauces & Dips', 'sides', 90, 'How saucy are you feeling?'),
+            'drinks' => array('Drinks', 'sides', 100, 'Wash it all down with something fresh.'),
+            'desserts' => array('Desserts', 'sides', 110, 'Soft serve ice cream.'),
+            'mega_wraps' => array('Mega Bon Wraps', 'wrap', 130, 'Mega wraps for you to share or to eat on your own.'),
+            'snack_wraps' => array('Snack-A-Wraps', 'snack', 140, 'Fresh fried chicken in snack-size toasty wraps.'),
+            'rice_bowls' => array('Rice Bowls', 'rice', 150, 'Fresh fried chicken with rice.'),
+        );
+
+        $category_ids = array();
+        foreach ($categories as $key => $data) {
+            $id = wp_insert_post(array(
+                'post_type' => self::CATEGORY_POST_TYPE,
+                'post_status' => 'publish',
+                'post_title' => $data[0],
+            ));
+
+            if (!is_wp_error($id) && $id) {
+                update_post_meta($id, '_ssm_category_icon', $data[1]);
+                update_post_meta($id, '_ssm_category_order', $data[2]);
+                update_post_meta($id, '_ssm_category_note', $data[3]);
+                $country_notes = array();
+                foreach (self::countries() as $country_key => $country_data) {
+                    $country_notes[$country_key] = '';
+                }
+                update_post_meta($id, '_ssm_category_notes', $country_notes);
+                $category_ids[$key] = $id;
+            }
+        }
+
+        foreach (self::demo_items() as $index => $item) {
+            if (empty($category_ids[$item['category']])) {
+                continue;
+            }
+
+            $id = wp_insert_post(array(
+                'post_type' => self::ITEM_POST_TYPE,
+                'post_status' => 'publish',
+                'post_title' => $item['title'],
+            ));
+
+            if (!is_wp_error($id) && $id) {
+                update_post_meta($id, '_ssm_item_category', $category_ids[$item['category']]);
+                update_post_meta($id, '_ssm_item_description', $item['description']);
+                update_post_meta($id, '_ssm_item_prices', $item['prices']);
+                update_post_meta($id, '_ssm_item_price', $item['prices']['uae'] ?? '');
+                $price_modes = array();
+                $descriptions = array();
+                $option_groups = array();
+                foreach (self::countries() as $country_key => $country_data) {
+                    $price_modes[$country_key] = self::split_tier_price($item['prices'][$country_key] ?? '') ? self::legacy_price_mode_for_item($id, $country_key) : 'single';
+                    $descriptions[$country_key] = '';
+                    $option_groups[$country_key] = self::empty_option_groups();
+                }
+                update_post_meta($id, '_ssm_item_price_modes', $price_modes);
+                update_post_meta($id, '_ssm_item_price_mode', $price_modes['uae'] ?? 'single');
+                update_post_meta($id, '_ssm_item_descriptions', $descriptions);
+                update_post_meta($id, '_ssm_option_panel_groups', $option_groups);
+                self::set_item_image($id, $item['image']);
+                update_post_meta($id, '_ssm_item_order', ($index + 1) * 10);
+            }
+        }
+
+        update_option('ssm_demo_seeded', 1);
+        update_option('bp_menu_content_version', self::CONTENT_VERSION);
+    }
+
+    private static function asset_image_url($file) {
+        if (!$file) {
+            return '';
+        }
+
+        return plugins_url('assets/images/menu/' . ltrim($file, '/'), __FILE__);
+    }
+
+    private static function set_item_image($post_id, $file) {
+        if (!$file) {
+            update_post_meta($post_id, '_ssm_item_image_url', '');
+            return;
+        }
+
+        if (preg_match('/^https?:\/\//', $file)) {
+            update_post_meta($post_id, '_ssm_item_image_url', esc_url_raw($file));
+            return;
+        }
+
+        update_post_meta($post_id, '_ssm_item_image_url', esc_url_raw(self::asset_image_url($file)));
+    }
+
+    private static function menu_item($category, $title, $description, $prices, $image = '') {
+        $all_prices = array();
+        foreach (self::countries() as $country_key => $country_data) {
+            $all_prices[$country_key] = isset($prices[$country_key]) ? (string) $prices[$country_key] : '';
+        }
+
+        return array(
+            'category' => $category,
+            'title' => $title,
+            'description' => $description,
+            'prices' => $all_prices,
+            'image' => $image,
+        );
+    }
+
+    private static function demo_items() {
+        return array(
+            self::menu_item('bone_in', '1 Piece', 'Select 1 flavour.', array('pakistan' => '399'), 'one-piece-bone-in.jpg'),
+            self::menu_item('bone_in', '2pcs Bone-In Combo', '2 bone-in pieces of fresh fried chicken, side and drink.', array('uae' => '30', 'qatar' => '25', 'oman' => '2.6'), '2-piece-bone-in.jpg'),
+            self::menu_item('bone_in', '3pcs Bone-In Combo', '3 bone-in pieces of fresh fried chicken, side and drink.', array('uae' => '40', 'pakistan' => '1189', 'qatar' => '32', 'oman' => '3.5'), '3-piece-bone-in.jpg'),
+            self::menu_item('bone_in', '5pcs Bone-In Combo', '5 bone-in pieces of fresh fried chicken, side and drink.', array('uae' => '60', 'pakistan' => '1989', 'qatar' => '49', 'oman' => '4.6'), '5-piece-bone-in.jpg'),
+            self::menu_item('bone_in', '2 Piece Meal', 'Select 1 flavour, 1 family fries, and 1 drink.', array('pakistan' => '999'), '2-piece-bone-in.jpg'),
+            self::menu_item('bone_in', '8pcs Bone-In Combo', '8 bone-in pieces of fresh fried chicken, 2 sides and 2 drinks.', array('uae' => '100', 'pakistan' => '3199', 'qatar' => '79', 'oman' => '7.8'), '8-piece-bone-in.jpg'),
+            self::menu_item('bone_in', '12pcs Bone-In Combo', '12 bone-in pieces of fresh fried chicken, 2 sides and 2 drinks.', array('uae' => '150', 'pakistan' => '4299', 'qatar' => '119', 'oman' => '10.5'), '12-piece-bone-in.jpg'),
+            self::menu_item('bone_in', '18 Piece Bucket', 'Select 2 flavours, 2 family fries, and a bottle of drink.', array('pakistan' => '5999', 'qatar' => '156'), '18-piece-bone-in.png'),
+
+            self::menu_item('tenders', '1 Piece', 'Select 1 flavour.', array('pakistan' => '229'), 'one-piece-tender.jpg'),
+            self::menu_item('tenders', '2pcs Chicken Tender Combo', '2 tenders of fresh fried chicken, side and drink.', array('uae' => '30', 'qatar' => '25', 'oman' => '2.6'), '2-piece-tenders.jpg'),
+            self::menu_item('tenders', '3pcs Chicken Tender Combo', '3 tenders of fresh fried chicken, side and drink.', array('uae' => '40', 'pakistan' => '649', 'qatar' => '32', 'oman' => '3.5'), '3-piece-tenders.jpg'),
+            self::menu_item('tenders', '5pcs Chicken Tender Combo', '5 tenders of fresh fried chicken, side and drink.', array('uae' => '60', 'pakistan' => '1049', 'qatar' => '49', 'oman' => '4.6'), '5-piece-tenders.jpg'),
+            self::menu_item('tenders', '2 Piece Meal', 'Select 1 flavour, 1 family fries, and 1 drink.', array('pakistan' => '799'), '2-piece-tenders.jpg'),
+            self::menu_item('tenders', '8pcs Chicken Tender Combo', '8 tenders of fresh fried chicken, 2 sides and 2 drinks.', array('uae' => '100', 'pakistan' => '2349', 'qatar' => '79', 'oman' => '7.8'), '8-piece-tenders.jpg'),
+            self::menu_item('tenders', '12pcs Chicken Tender Combo', '12 tenders of fresh fried chicken, 2 sides and 2 drinks.', array('uae' => '150', 'pakistan' => '2849', 'qatar' => '119', 'oman' => '10.5'), '12-piece-tenders.jpg'),
+            self::menu_item('tenders', '18 Piece Bucket', 'Select 2 flavours, 2 family fries, and a bottle of drink.', array('pakistan' => '4099', 'qatar' => '156'), '18-piece-tenders.png'),
+
+            self::menu_item('just_chicken', '2 Chicken Tenders', '2 tenders of fresh fried chicken, nothing else.', array('uae' => '19', 'oman' => '1.4'), 'one-piece-tender.jpg'),
+            self::menu_item('just_chicken', '3 Chicken Tenders', '3 tenders of fresh fried chicken, nothing else.', array('uae' => '25', 'qatar' => '19', 'oman' => '1.9'), 'just-tenders-1.jpg'),
+            self::menu_item('just_chicken', '5 Chicken Tenders', '5 tenders of fresh fried chicken, nothing else.', array('uae' => '39', 'qatar' => '28', 'oman' => '2.9'), 'just-tenders-2.jpg'),
+            self::menu_item('just_chicken', '8 Chicken Tenders', '8 tenders of fresh fried chicken, nothing else.', array('uae' => '59', 'qatar' => '39', 'oman' => '4'), 'just-tenders-3.jpg'),
+            self::menu_item('just_chicken', '2 Bone-In Chicken', '2 bone-in pieces of fresh fried chicken, nothing else.', array('uae' => '19', 'oman' => '1.4'), 'one-piece-bone-in.jpg'),
+            self::menu_item('just_chicken', '3 Bone-In Chicken', '3 bone-in pieces of fresh fried chicken, nothing else.', array('uae' => '25', 'oman' => '1.9'), 'one-piece-bone-in.jpg'),
+            self::menu_item('just_chicken', '5 Bone-In Chicken', '5 bone-in pieces of fresh fried chicken, nothing else.', array('uae' => '39', 'oman' => '2.9'), 'one-piece-bone-in.jpg'),
+            self::menu_item('just_chicken', '8 Bone-In Chicken', '8 bone-in pieces of fresh fried chicken, nothing else.', array('uae' => '59', 'oman' => '4'), 'one-piece-bone-in.jpg'),
+
+            self::menu_item('melts', 'The Chicken Melt', 'Fresh fried chicken, triple cheese, cabbage, and Good Good sauce.', array('uae' => '28'), 'chicken-melt.jpg'),
+            self::menu_item('melts', 'The Korean Chicken Melt', 'Fresh fried chicken, triple cheese, cabbage, gochujang sauce, and ranch.', array('uae' => '30'), 'korean-chicken-burger.jpg'),
+            self::menu_item('burgers', 'The Chicken Melt', 'Fresh fried chicken, triple cheese, cabbage, and Good Good sauce.', array('pakistan' => '999 | 1299', 'qatar' => '23 | 36', 'oman' => '2.2 | 3.6'), 'chicken-melt.jpg'),
+            self::menu_item('burgers', 'BBQ Chicken Burger', 'Fresh fried chicken, lettuce, BBQ sauce, and potato bun.', array('pakistan' => '949 | 1249', 'qatar' => '23 | 36'), 'bbq-chicken-burger.jpg'),
+            self::menu_item('burgers', 'Classic Chicken Burger', 'Fresh fried chicken, lettuce, herb mayo, and potato bun.', array('uae' => '29', 'pakistan' => '899 | 1149', 'qatar' => '23 | 36', 'oman' => '2.2 | 3.6'), 'classic-chicken-burger.jpg'),
+            self::menu_item('burgers', 'Korean Chicken Burger', 'Fresh fried chicken, cabbage, gochujang sauce, ranch, and potato bun.', array('uae' => '30', 'pakistan' => '999 | 1299', 'qatar' => '23 | 36', 'oman' => '2.2 | 3.6'), 'korean-chicken-burger.jpg'),
+            self::menu_item('burgers', 'Good Good Chicken Burger', 'Fresh fried chicken, lettuce, Good Good sauce, and potato bun.', array('uae' => '28', 'pakistan' => '949 | 1249', 'qatar' => '23 | 36', 'oman' => '2.2 | 3.6'), 'good-good-chicken-burger.jpg'),
+
+            self::menu_item('mega_wraps', 'Chicken Slaw Mega Wrap', 'Chicken salt fries, fresh fried chicken tenders, slaw, and ranch.', array(), 'chicken-slaw-mega-wrap.jpg'),
+            self::menu_item('mega_wraps', 'Chicken Mac Mega Wrap', 'Chicken salt fries, fresh fried chicken tenders, mac and three cheese.', array(), 'chicken-mac-mega-wrap.jpg'),
+            self::menu_item('mega_wraps', 'The Works Mega Wrap', 'Chicken salt fries, fresh fried chicken tenders, mac and three cheese, slaw, and Good Good sauce.', array(), 'the-works-mega-wrap.jpg'),
+
+            self::menu_item('wraps', 'Good Good Chicken Wrap', 'Chicken tenders, cheese, lettuce, tomato, and Good Good sauce.', array('uae' => '23', 'pakistan' => '849 | 1199', 'qatar' => '21 | 36', 'oman' => '1.9 | 0.9'), 'good-good-wrap.jpg'),
+            self::menu_item('wraps', 'Classic Chicken Wrap', 'Chicken tenders, cheese, lettuce, tomato, and herb mayo.', array('uae' => '23', 'pakistan' => '799 | 1099', 'qatar' => '21 | 36', 'oman' => '1.9 | 0.9'), 'classic-wrap.jpg'),
+            self::menu_item('wraps', 'BBQ Chicken Wrap', 'Chicken tenders, cheese, lettuce, tomato, and BBQ sauce.', array('pakistan' => '849 | 1199', 'qatar' => '21 | 36'), 'bbq-wrap.jpg'),
+            self::menu_item('wraps', 'Buffalo Chicken Wrap', 'Chicken tenders, cheese, lettuce, tomato, and buffalo sauce.', array('uae' => '27', 'pakistan' => '849 | 1199', 'qatar' => '21 | 36', 'oman' => '1.9 | 0.9'), 'buffalo-wrap.jpg'),
+            self::menu_item('wraps', 'Korean Chicken Wrap', 'Chicken tenders, cabbage, tomato, gochujang sauce, and ranch.', array('uae' => '27', 'pakistan' => '949 | 1249', 'qatar' => '21 | 36', 'oman' => '1.9 | 0.9'), 'korean-wrap.jpg'),
+
+            self::menu_item('snack_wraps', 'Classic', 'Snack-sized fresh fried chicken wrap.', array('pakistan' => '499', 'qatar' => '10', 'oman' => '0.9'), 'classic-snack-wrap.jpg'),
+            self::menu_item('snack_wraps', 'BBQ', 'Snack-sized fresh fried chicken wrap.', array('pakistan' => '499', 'qatar' => '10', 'oman' => '0.9'), 'bbq-snack-wrap.jpg'),
+            self::menu_item('snack_wraps', 'Buffalo', 'Snack-sized fresh fried chicken wrap.', array('pakistan' => '499', 'qatar' => '10', 'oman' => '0.9'), 'buffalo-snack-wrap.jpg'),
+            self::menu_item('snack_wraps', 'Good Good', 'Snack-sized fresh fried chicken wrap.', array('pakistan' => '499', 'qatar' => '10', 'oman' => '0.9'), 'good-good-snack-wrap.jpg'),
+            self::menu_item('snack_wraps', 'Korean', 'Snack-sized fresh fried chicken wrap.', array('pakistan' => '499', 'qatar' => '10', 'oman' => '0.9'), 'korean-snack-wrap.jpg'),
+
+            self::menu_item('messy_bowls', 'Chicken Slaw Messy Bowl', 'Chicken salt fries, fresh fried chicken tenders, slaw, and ranch.', array('uae' => '39'), 'chicken-slaw-messy-bowl.jpg'),
+            self::menu_item('messy_bowls', 'Chicken Mac Messy Bowl', 'Chicken salt fries, fresh fried chicken tenders, mac and three cheese.', array('uae' => '39'), 'chicken-mac-messy-bowl.jpg'),
+            self::menu_item('messy_bowls', 'The Works Messy Bowl', 'Chicken salt fries, fresh fried chicken tenders, mac and three cheese, slaw, and Good Good sauce.', array('uae' => '39'), 'the-works-messy-bowl.jpg'),
+
+            self::menu_item('rice_bowls', 'Classic Chicken Rice Bowl', 'Fresh fried chicken, turmeric rice, lettuce, tomato, and herb mayo.', array('pakistan' => '849 | 849', 'qatar' => '20 | 22', 'oman' => '2.4 | 2.4'), 'classic-rice-bowl.jpg'),
+            self::menu_item('rice_bowls', 'Korean Chicken Rice Bowl', 'Fresh fried chicken, turmeric rice, cabbage, tomato, gochujang sauce, and ranch.', array('pakistan' => '899 | 899', 'qatar' => '24 | 26', 'oman' => '2.4 | 2.4'), 'korean-rice-bowl.jpg'),
+
+            self::menu_item('sides', 'Classic Fries', 'Crispy fries, straight up.', array('uae' => '14', 'pakistan' => '379', 'qatar' => '12', 'oman' => '0.9'), 'plain-fries.jpg'),
+            self::menu_item('sides', "CK'N Salt Fries", 'Once tried, impossible to resist.', array('uae' => '16', 'pakistan' => '429', 'qatar' => '15', 'oman' => '1.1'), 'chicken-salt-fries.jpg'),
+            self::menu_item('sides', 'Spicy Fries', 'Fries with a little heat.', array('uae' => '16', 'pakistan' => '429', 'qatar' => '15', 'oman' => '1.1'), 'spicy-fries.jpg'),
+            self::menu_item('sides', 'Jalapeno Fries', 'Fries with jalapeno heat.', array('pakistan' => '429'), 'spicy-fries.jpg'),
+            self::menu_item('sides', 'Angry Buffalo Fries', 'Fries tossed with buffalo flavour.', array('pakistan' => '599', 'qatar' => '15'), 'angry-fries.jpg'),
+            self::menu_item('sides', 'Cheese Fries', 'Crispy fries with cheese sauce.', array('pakistan' => '599', 'qatar' => '18'), 'cheesy-fries.jpg'),
+            self::menu_item('sides', 'BBQ Beans', 'Warm BBQ beans.', array('qatar' => '5'), ''),
+            self::menu_item('sides', 'Mac & 3 Cheese', 'Triple the cheese, triple good.', array('uae' => '10 | 16', 'pakistan' => '399', 'qatar' => '8', 'oman' => '1.5 | 1.9'), 'mac-three-cheese.jpg'),
+            self::menu_item('sides', 'Mash Potato', 'Fried chicken soul mate.', array('uae' => '10 | 16', 'qatar' => '8', 'oman' => '0.9 | 1.3'), 'mash-potato.jpg'),
+            self::menu_item('sides', 'Bon Gravy', 'Secret signature recipe.', array('uae' => '8 | 12', 'pakistan' => '329', 'qatar' => '5', 'oman' => '0.9 | 1.3'), 'bon-gravy.jpg'),
+            self::menu_item('sides', 'Rice', 'Turmeric spiced rice.', array('uae' => '8 | 12', 'pakistan' => '299', 'qatar' => '5', 'oman' => '0.9 | 1.3'), 'rice.jpg'),
+            self::menu_item('sides', 'Slaw', 'Homemade proper slaw.', array('uae' => '8 | 12', 'pakistan' => '249', 'qatar' => '5', 'oman' => '0.9 | 1.3'), 'slaw.jpg'),
+            self::menu_item('sides', 'Dill Pickles', 'Our signature pickles.', array('uae' => '8 | 12', 'pakistan' => '329', 'qatar' => '5', 'oman' => '0.9 | 1.3'), 'dill-pickles.jpg'),
+            self::menu_item('sides', 'Chilli Pickles', 'Add a little heat and tang.', array('uae' => '8 | 12', 'pakistan' => '529', 'qatar' => '5', 'oman' => '0.9 | 1.3'), 'chilli-pickles.jpg'),
+            self::menu_item('sides', 'Bread', 'When it is time to mop up.', array('uae' => '2', 'pakistan' => '49', 'qatar' => '2', 'oman' => '0.2'), 'bread.jpg'),
+            self::menu_item('sides', 'Bag of Chicken Salt', 'A little bag of umami.', array('uae' => '5', 'pakistan' => '49', 'oman' => '0.3'), 'chicken-salt-bag.jpg'),
+
+            self::menu_item('sauces', 'Regular Sauce', 'For a lil dip. Choose from Good Good, Ranch, BBQ, Herb Mayo, Korean, Buffalo, Garlic Mayo, or Honey.', array('uae' => '4', 'oman' => '0.3'), 'regular-sauce.jpg'),
+            self::menu_item('sauces', 'Large Sauce', 'Get saucy. Choose from Good Good, Ranch, BBQ, Herb Mayo, Korean, Buffalo, Garlic Mayo, or Honey.', array('uae' => '12', 'oman' => '1.2'), 'large-sauce.jpg'),
+            self::menu_item('sauces', 'Mega Sauce', 'Do not run dry, go mega. Choose from Good Good, Ranch, BBQ, Herb Mayo, Korean, Buffalo, Garlic Mayo, or Honey.', array('uae' => '20', 'oman' => '1.9'), 'mega-sauce.jpg'),
+            self::menu_item('sauces', 'Good Good Sauce', '', array('pakistan' => '149', 'qatar' => '3'), 'sauce.jpg'),
+            self::menu_item('sauces', 'Honey Sauce', '', array('pakistan' => '149'), 'sauce.jpg'),
+            self::menu_item('sauces', 'Buffalo Sauce', '', array('pakistan' => '149', 'qatar' => '3'), 'sauce.jpg'),
+            self::menu_item('sauces', 'BBQ Sauce', '', array('pakistan' => '149', 'qatar' => '3'), 'sauce.jpg'),
+            self::menu_item('sauces', 'Ranch Sauce', '', array('pakistan' => '149', 'qatar' => '3'), 'sauce.jpg'),
+            self::menu_item('sauces', 'Herb Mayo', '', array('pakistan' => '149', 'qatar' => '3'), 'sauce.jpg'),
+            self::menu_item('sauces', 'Garlic Mayo', '', array('qatar' => '3'), 'sauce.jpg'),
+            self::menu_item('sauces', 'Cheese Sauce', '', array('pakistan' => '249'), 'sauce.jpg'),
+            self::menu_item('sauces', 'Korean Sauce', '', array('pakistan' => '149', 'qatar' => '3'), 'sauce.jpg'),
+
+            self::menu_item('drinks', 'Vanilla Shake', 'Thick ice cream shake.', array('uae' => '22', 'pakistan' => '849', 'qatar' => '18', 'oman' => '1.6'), 'vanilla-shake.jpg'),
+            self::menu_item('drinks', 'Strawberry Shake', 'Thick ice cream shake.', array('uae' => '22', 'pakistan' => '849', 'qatar' => '18', 'oman' => '1.6'), 'strawberry-shake.jpg'),
+            self::menu_item('drinks', 'Chocolate Shake', 'Thick ice cream shake.', array('uae' => '22', 'pakistan' => '849', 'qatar' => '18', 'oman' => '1.6'), 'chocolate-shake.jpg'),
+            self::menu_item('drinks', 'Cookies N Cream Shake', 'Thick ice cream shake.', array('pakistan' => '849'), 'vanilla-shake.jpg'),
+            self::menu_item('drinks', 'Bon Caramel Biscuit Shake', 'Thick ice cream shake.', array('pakistan' => '899'), 'vanilla-shake.jpg'),
+            self::menu_item('desserts', 'Vanilla Ice Cream', 'Soft serve vanilla ice cream.', array('uae' => '10'), ''),
+            self::menu_item('desserts', 'Strawberry Ice Cream', 'Soft serve strawberry ice cream.', array('uae' => '10'), ''),
+            self::menu_item('desserts', 'Chocolate Ice Cream', 'Soft serve chocolate ice cream.', array('uae' => '10'), ''),
+            self::menu_item('drinks', 'Vanilla Ice Cream', 'Soft serve ice cream.', array('pakistan' => '249'), ''),
+            self::menu_item('drinks', 'Cookies N Cream Ice Cream', 'Soft serve ice cream.', array('pakistan' => '249'), ''),
+            self::menu_item('drinks', 'Bon Caramel Biscuit Ice Cream', 'Soft serve ice cream.', array('pakistan' => '249'), ''),
+            self::menu_item('drinks', 'Angry Ice Cream', 'Soft serve ice cream.', array('pakistan' => '249'), ''),
+            self::menu_item('drinks', 'Coke', '', array('uae' => '11', 'pakistan' => '189', 'qatar' => '8', 'oman' => '0.5'), 'coke.jpg'),
+            self::menu_item('drinks', 'Diet Coke', '', array('uae' => '11', 'pakistan' => '189', 'qatar' => '8', 'oman' => '0.5'), 'diet-coke.jpg'),
+            self::menu_item('drinks', 'Coke Zero', '', array('uae' => '11', 'qatar' => '8', 'oman' => '0.5'), 'coke-zero.jpg'),
+            self::menu_item('drinks', 'Fanta', '', array('uae' => '11', 'pakistan' => '189', 'qatar' => '8', 'oman' => '0.5'), 'fanta.jpg'),
+            self::menu_item('drinks', 'Sprite', '', array('uae' => '11', 'pakistan' => '189', 'qatar' => '8', 'oman' => '0.5'), 'sprite.jpg'),
+            self::menu_item('drinks', 'Water', '', array('uae' => '6', 'pakistan' => '89', 'qatar' => '6', 'oman' => '0.3'), 'water.jpg'),
+        );
+    }
+}
+
+BP_Menu_Plugin::init();
+register_activation_hook(__FILE__, array('BP_Menu_Plugin', 'activate'));
+register_deactivation_hook(__FILE__, array('BP_Menu_Plugin', 'deactivate'));
